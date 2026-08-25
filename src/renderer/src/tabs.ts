@@ -694,14 +694,14 @@ export class TabStore {
         id: 'split-right',
         label: 'Split Right',
         icon: icon('splitH'),
-        shortcut: 'Ctrl+Shift+E',
+        shortcut: 'Alt+Shift+D',
         action: () => void this.splitActivePane('row')
       },
       {
         id: 'split-down',
         label: 'Split Down',
         icon: icon('splitV'),
-        shortcut: 'Ctrl+Shift+O',
+        shortcut: 'Alt+Shift+E',
         action: () => void this.splitActivePane('column')
       },
       {
@@ -762,7 +762,7 @@ export class TabStore {
         id: 'split-right',
         label: 'Split Right',
         icon: icon('splitH'),
-        shortcut: 'Ctrl+Shift+E',
+        shortcut: 'Alt+Shift+D',
         action: () => {
           this.setActiveTab(tab.id);
           void this.splitActivePane('row');
@@ -772,7 +772,7 @@ export class TabStore {
         id: 'split-down',
         label: 'Split Down',
         icon: icon('splitV'),
-        shortcut: 'Ctrl+Shift+O',
+        shortcut: 'Alt+Shift+E',
         action: () => {
           this.setActiveTab(tab.id);
           void this.splitActivePane('column');

@@ -6,7 +6,7 @@
 
 <p><b>A terminal emulator for Windows, built from scratch.</b></p>
 
-[![Version](https://img.shields.io/badge/version-1.0.4-7dd3fc?style=for-the-badge&labelColor=0f1117)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1.1-7dd3fc?style=for-the-badge&labelColor=0f1117)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/Windows%2011-x64-0f1117?style=for-the-badge&logo=windows&logoColor=7dd3fc&labelColor=0f1117)](#installation)
 [![Electron](https://img.shields.io/badge/Electron-43-47848F?style=for-the-badge&logo=electron&logoColor=white&labelColor=0f1117)](https://www.electronjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white&labelColor=0f1117)](tsconfig.json)
@@ -211,13 +211,29 @@ preview of the exact command. Run it in the focused pane, or copy it without
 running. Built in runbooks ship with the app; your own live in
 `%APPDATA%/Bitig/snippets.json`.
 
-### In terminal search
+### Otağ — Project Workspaces & Tree Session Restore
 
-<img src="assets/screenshots/06-search.svg" alt="Incremental search bar with case, whole word and regex toggles" width="100%" />
+`Ctrl+Shift+O` opens **Otağ**, Bitig's workspace manager. Save your multi-tab layouts and deeply nested split panes into named developer workspaces (e.g. *Fullstack Dev*, *Docker Cluster*, *Backend API*). Workspaces serialize the exact binary pane tree structure, split ratios, active shells, and working directories. Restore them with one click or `Enter`. Workspaces are stored locally in `%APPDATA%/Bitig/workspaces.json` or can be version-controlled in your project under `.bitig/workspace.json`.
 
-`Ctrl+F` searches the scrollback incrementally, with case sensitivity, whole word
-and regular expression toggles, a match counter, and highlighted hits in the
-buffer.
+### WebGL GPU Hardware Acceleration
+
+Bitig renders terminal text with **WebGL 2.0 GPU hardware acceleration** powered by `@xterm/addon-webgl`. Enjoy buttery-smooth scrolling at high refresh rates (144Hz+) with minimal CPU and battery usage. Automatically falls back gracefully to DOM rendering if GPU context is lost.
+
+### Windows Explorer Context Menu & `bitig .` CLI
+
+Open any directory directly in Bitig:
+- **Right-click in File Explorer**: Select **"Open in Bitig Terminal"** from folder or directory background context menus.
+- **CLI integration**: Run `bitig .` or `bitig /path/to/folder` from any command line to launch a session in that exact working directory.
+
+### Terminal Drag & Drop File Path Insertion
+
+Drag files or folders from Windows Explorer straight into any split terminal pane. Bitig shows an instant glowing drop border and inserts the properly quoted, escaped absolute file path (`"C:\Program Files\..."`) directly into your active shell prompt.
+
+### In terminal search & multi-pane search
+
+<img src="assets/screenshots/06-search.svg" alt="Incremental search bar with case, whole word, regex and multi-pane toggles" width="100%" />
+
+`Ctrl+F` searches the scrollback incrementally with case sensitivity, whole word, and regular expression modes. Toggle **`◫ Panes`** to search across all split terminals in the active tab simultaneously with real-time regex syntax error validation.
 
 ### Developer Cockpit
 
@@ -352,6 +368,7 @@ Every binding below is rebindable from **Settings → Keyboard**.
 
 | Shortcut | Action |
 |---|---|
+| `Ctrl+Shift+O` | Otağ (Workspace manager) |
 | `Ctrl+Shift+P` | Command palette |
 | `Ctrl+Shift+B` | Bitig Betik (runbooks) |
 | `Ctrl+R` | Fuzzy command history |

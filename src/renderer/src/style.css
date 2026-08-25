@@ -3047,7 +3047,7 @@ body.quake-mode #titlebar {
 }
 
 /* ==========================================================================
-   v1.1.0 Features: Drag & Drop, SearchBar, Otag Modal, Updater Badge
+   v1.1.1 Features: Drag & Drop, SearchBar, Otag Modal, About & Updates
    ========================================================================== */
 
 /* 1. Terminal Drag & Drop Highlight */
@@ -3055,18 +3055,19 @@ body.quake-mode #titlebar {
   outline: 2px dashed var(--bitig-accent, #38bdf8) !important;
   outline-offset: -3px;
   background: rgba(56, 189, 248, 0.08) !important;
-  box-shadow: inset 0 0 20px rgba(56, 189, 248, 0.25);
+  box-shadow: inset 0 0 24px rgba(56, 189, 248, 0.3);
   transition: all 0.15s ease;
 }
 
 /* 2. SearchBar Enhancements */
 .search-input-error {
   border-color: #f87171 !important;
-  box-shadow: 0 0 8px rgba(248, 113, 113, 0.4) !important;
+  box-shadow: 0 0 10px rgba(248, 113, 113, 0.45) !important;
 }
 
 .search-count-error {
   color: #f87171 !important;
+  font-weight: 600;
 }
 
 .search-btn.active {
@@ -3080,19 +3081,22 @@ body.quake-mode #titlebar {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 8px;
+  padding: 3px 10px;
   border-radius: 9999px;
-  background: rgba(34, 197, 94, 0.18);
-  border: 1px solid rgba(34, 197, 94, 0.5);
+  background: rgba(34, 197, 94, 0.16);
+  border: 1px solid rgba(34, 197, 94, 0.45);
   color: #4ade80;
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
   animation: update-badge-pulse 2s infinite ease-in-out;
+  transition: all 0.15s ease;
 }
 
 .status-bar-update:hover {
-  background: rgba(34, 197, 94, 0.32);
+  background: rgba(34, 197, 94, 0.3);
+  border-color: #4ade80;
+  transform: scale(1.04);
 }
 
 .status-update-dot {
@@ -3100,7 +3104,7 @@ body.quake-mode #titlebar {
   height: 6px;
   border-radius: 50%;
   background: #4ade80;
-  box-shadow: 0 0 6px #4ade80;
+  box-shadow: 0 0 8px #4ade80;
 }
 
 @keyframes update-badge-pulse {
@@ -3108,7 +3112,10 @@ body.quake-mode #titlebar {
   50% { opacity: 1; transform: scale(1.03); }
 }
 
-/* 4. Otağ (Workspace Manager) Modal */
+/* ==========================================================================
+   4. Otağ (Workspace Manager - Ctrl+Shift+O) Modal
+   ========================================================================== */
+
 .otag-backdrop {
   position: absolute;
   inset: 0;
@@ -3116,10 +3123,10 @@ body.quake-mode #titlebar {
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding-top: 10vh;
-  background: rgba(0, 0, 0, 0.55);
-  backdrop-filter: blur(12px);
-  animation: fadeIn 0.15s ease-out;
+  padding-top: 8vh;
+  background: rgba(4, 8, 16, 0.65);
+  backdrop-filter: blur(14px);
+  animation: fadeIn 0.18s ease-out;
 }
 
 .otag-backdrop.hidden {
@@ -3128,57 +3135,113 @@ body.quake-mode #titlebar {
 
 .otag-modal {
   width: 90%;
-  max-width: 680px;
-  max-height: 80vh;
+  max-width: 720px;
+  max-height: 84vh;
   display: flex;
   flex-direction: column;
-  background: var(--bitig-panel-scrim, rgba(15, 23, 42, 0.95));
-  backdrop-filter: blur(28px);
-  border: 1px solid var(--bitig-border, rgba(255, 255, 255, 0.1));
-  border-radius: 14px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(32px);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), 0 0 1px 1px rgba(56, 189, 248, 0.15);
   overflow: hidden;
-  animation: scaleDownIn 0.15s ease-out;
+  animation: scaleDownIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Otağ Header */
 .otag-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px;
-  border-bottom: 1px solid var(--bitig-border, rgba(255, 255, 255, 0.08));
+  padding: 18px 22px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .otag-title-wrap {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
 }
 
-.otag-icon {
-  display: inline-flex;
+.otag-icon-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.25) 0%, rgba(14, 165, 233, 0.08) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.35);
   color: #38bdf8;
-  width: 18px;
-  height: 18px;
+  box-shadow: 0 0 15px rgba(56, 189, 248, 0.2);
+}
+
+.otag-icon-badge .bitig-icon {
+  width: 20px;
+  height: 20px;
+}
+
+.otag-title-col {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.otag-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .otag-title {
   font-size: 16px;
-  font-weight: 600;
-  color: var(--bitig-text, #f8fafc);
+  font-weight: 700;
+  color: #f8fafc;
   letter-spacing: -0.01em;
+}
+
+.otag-version-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 9999px;
+  background: rgba(56, 189, 248, 0.15);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  color: #7dd3fc;
+}
+
+.otag-subtitle {
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.otag-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.otag-kbd-hint {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  padding: 2px 7px;
+  border-radius: 5px;
 }
 
 .otag-close-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border: none;
   background: transparent;
-  color: var(--bitig-text-dim, #94a3b8);
-  border-radius: 6px;
+  color: #94a3b8;
+  border-radius: 8px;
   cursor: pointer;
   transition: all 0.15s;
 }
@@ -3188,40 +3251,81 @@ body.quake-mode #titlebar {
   color: #f8fafc;
 }
 
-.otag-save-box {
-  padding: 14px 20px;
-  background: rgba(255, 255, 255, 0.02);
-  border-bottom: 1px solid var(--bitig-border, rgba(255, 255, 255, 0.06));
+/* Otağ Save Floating Card */
+.otag-save-card {
+  margin: 14px 20px 0;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.05) 0%, rgba(15, 23, 42, 0.6) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.2);
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
 }
 
-.otag-save-header {
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: #38bdf8;
+.otag-save-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-bottom: 10px;
 }
 
-.otag-save-inputs {
-  display: flex;
+.otag-save-indicator {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 8px #38bdf8;
+}
+
+.otag-save-title {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #7dd3fc;
+}
+
+.otag-save-grid {
+  display: grid;
+  grid-template-columns: 1.4fr 1.2fr auto;
   gap: 10px;
+  align-items: center;
+}
+
+.otag-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.otag-input-icon {
+  position: absolute;
+  left: 10px;
+  color: #64748b;
+  pointer-events: none;
+  display: inline-flex;
+}
+
+.otag-input-icon .bitig-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .otag-input {
-  flex: 1;
-  padding: 8px 12px;
-  background: rgba(0, 0, 0, 0.35);
+  width: 100%;
+  padding: 8px 12px 8px 32px;
+  background: rgba(0, 0, 0, 0.45);
   border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 6px;
+  border-radius: 8px;
   color: #f8fafc;
   font-size: 13px;
   outline: none;
-  transition: border-color 0.15s;
+  transition: all 0.15s ease;
+  box-sizing: border-box;
 }
 
 .otag-input:focus {
   border-color: #38bdf8;
+  background: rgba(0, 0, 0, 0.65);
   box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
 }
 
@@ -3229,103 +3333,596 @@ body.quake-mode #titlebar {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  white-space: nowrap;
-  font-weight: 500;
+  padding: 8px 16px;
   font-size: 13px;
-  padding: 8px 14px;
+  font-weight: 600;
+  border-radius: 8px;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.3);
 }
 
-.otag-search-wrap {
+/* Otağ Search Section */
+.otag-search-section {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   padding: 12px 20px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
+.otag-search-input-wrap {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+
+.otag-search-icon {
+  position: absolute;
+  left: 12px;
+  color: #64748b;
+  pointer-events: none;
+  display: inline-flex;
+}
+
+.otag-search-icon .bitig-icon {
+  width: 14px;
+  height: 14px;
+}
+
 .otag-search-input {
   width: 100%;
-  padding: 9px 14px;
+  padding: 9px 12px 9px 34px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 8px;
   color: #f8fafc;
   font-size: 13px;
   outline: none;
-  box-sizing: border-box;
+  transition: all 0.15s ease;
 }
 
 .otag-search-input:focus {
   border-color: #38bdf8;
-  background: rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.08);
 }
 
+.otag-count-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.05);
+  padding: 4px 10px;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+
+/* Otağ List & Cards */
 .otag-list-container {
   flex: 1;
   overflow-y: auto;
-  padding: 10px 14px 16px;
+  padding: 12px 20px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
-.otag-item {
+.otag-card {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
+  padding: 14px 18px;
   background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 12px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
 }
 
-.otag-item:hover,
-.otag-item.selected {
-  background: rgba(56, 189, 248, 0.1);
+.otag-card-glow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: transparent;
+  transition: background 0.15s ease;
+}
+
+.otag-card:hover,
+.otag-card.selected {
+  background: linear-gradient(90deg, rgba(56, 189, 248, 0.12) 0%, rgba(255, 255, 255, 0.04) 100%);
   border-color: rgba(56, 189, 248, 0.35);
-  transform: translateX(2px);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
 }
 
-.otag-item-main {
+.otag-card.selected .otag-card-glow {
+  background: #38bdf8;
+  box-shadow: 0 0 10px #38bdf8;
+}
+
+.otag-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.otag-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.otag-card-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.otag-card-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f8fafc;
+}
+
+.otag-card-date {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.otag-card-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.otag-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 9999px;
+}
+
+.otag-badge .bitig-icon {
+  width: 11px;
+  height: 11px;
+}
+
+.otag-badge-tabs {
+  background: rgba(56, 189, 248, 0.12);
+  color: #7dd3fc;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.otag-badge-panes {
+  background: rgba(168, 85, 247, 0.12);
+  color: #c084fc;
+  border: 1px solid rgba(168, 85, 247, 0.25);
+}
+
+.otag-card-desc {
+  font-size: 12px;
+  color: #94a3b8;
+  line-height: 1.4;
+}
+
+.otag-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.otag-btn-launch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 7px;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
+}
+
+.otag-btn-delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.04);
+  color: #64748b;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.otag-btn-delete:hover {
+  background: rgba(239, 68, 68, 0.18);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #f87171;
+}
+
+.otag-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  text-align: center;
+}
+
+.otag-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: rgba(56, 189, 248, 0.1);
+  color: #38bdf8;
+  margin-bottom: 12px;
+}
+
+.otag-empty-icon .bitig-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.otag-empty-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #f8fafc;
+  margin-bottom: 6px;
+}
+
+.otag-empty-desc {
+  font-size: 12px;
+  color: #94a3b8;
+  max-width: 380px;
+  line-height: 1.5;
+}
+
+.otag-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 20px;
+  background: rgba(0, 0, 0, 0.35);
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  font-size: 11px;
+  color: #64748b;
+}
+
+.otag-footer-tip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.otag-footer-tip kbd {
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  color: #94a3b8;
+  background: rgba(255, 255, 255, 0.08);
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+/* ==========================================================================
+   5. About & Updates Settings Panel Styles
+   ========================================================================== */
+
+/* Hero Card */
+.about-hero-card {
+  position: relative;
+  padding: 22px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.08) 0%, rgba(15, 23, 42, 0.75) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 14px;
+  margin-bottom: 16px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+}
+
+.about-hero-glow {
+  position: absolute;
+  right: -20px;
+  top: -20px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.25) 0%, rgba(56, 189, 248, 0) 70%);
+  pointer-events: none;
+}
+
+.about-hero-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.about-logo-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
+}
+
+.about-logo-badge .bitig-icon {
+  width: 26px;
+  height: 26px;
+}
+
+.about-hero-title-col {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.otag-item-header {
+.about-hero-title-row {
   display: flex;
   align-items: center;
+  gap: 10px;
+}
+
+.about-app-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  color: #f8fafc;
+  letter-spacing: -0.02em;
+}
+
+.about-version-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #4ade80;
+  background: rgba(34, 197, 94, 0.15);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  padding: 2px 9px;
+  border-radius: 9999px;
+}
+
+.about-version-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 6px #4ade80;
+}
+
+.about-app-tagline {
+  margin: 0;
+  font-size: 13px;
+  color: #94a3b8;
+}
+
+.about-feature-pills {
+  display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
-.otag-item-name {
+.about-pill {
+  font-size: 11px;
+  font-weight: 500;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+
+/* Live Updater Hub Card */
+.about-updater-card {
+  padding: 16px 20px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  margin-bottom: 16px;
+}
+
+.about-updater-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.about-updater-icon-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.12);
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.about-updater-icon-wrap .bitig-icon {
+  width: 18px;
+  height: 18px;
+}
+
+.about-updater-text-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.about-updater-title {
   font-size: 14px;
   font-weight: 600;
   color: #f8fafc;
 }
 
-.otag-item-badge {
-  font-size: 11px;
-  color: #7dd3fc;
-  background: rgba(56, 189, 248, 0.12);
-  padding: 2px 7px;
-  border-radius: 9999px;
-}
-
-.otag-item-desc {
+.about-updater-desc {
   font-size: 12px;
   color: #94a3b8;
 }
 
-.otag-item-actions {
-  display: flex;
+.about-updater-btn {
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 8px;
+  white-space: nowrap;
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
 }
 
-.otag-empty {
-  padding: 32px 20px;
-  text-align: center;
-  color: #64748b;
-  font-size: 13px;
+.about-btn-icon .bitig-icon {
+  width: 14px;
+  height: 14px;
 }
+
+.about-progress-wrap {
+  margin-top: 12px;
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: 9999px;
+  height: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.about-progress-bar {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8 0%, #4ade80 100%);
+  border-radius: 9999px;
+  transition: width 0.2s ease;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+}
+
+/* Specs Grid */
+.about-specs-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.about-spec-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+}
+
+.about-spec-label {
+  font-size: 11px;
+  color: #64748b;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.about-spec-val {
+  font-size: 14px;
+  font-weight: 700;
+  margin: 1px 0;
+}
+
+.about-spec-sub {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+/* Links & Community Grid */
+.about-links-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.about-link-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+
+.about-link-card:hover {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(56, 189, 248, 0.3);
+  transform: translateY(-1px);
+}
+
+.about-link-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #38bdf8;
+}
+
+.about-link-icon .bitig-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.about-link-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.about-link-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #f8fafc;
+}
+
+.about-link-sub {
+  font-size: 11px;
+  color: #64748b;
+}
+
+.about-footer-info {
+  text-align: center;
+  padding: 8px;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.about-footer-info strong {
+  color: #94a3b8;
+}
+
 

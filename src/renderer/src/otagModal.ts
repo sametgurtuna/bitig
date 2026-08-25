@@ -13,6 +13,7 @@ export class OtagModal {
   private readonly modalEl: HTMLDivElement;
   private readonly searchInputEl: HTMLInputElement;
   private readonly listContainerEl: HTMLDivElement;
+  private readonly countBadgeEl: HTMLSpanElement;
   private readonly createSectionEl: HTMLDivElement;
   private readonly nameInputEl: HTMLInputElement;
   private readonly descInputEl: HTMLInputElement;
@@ -32,35 +33,49 @@ export class OtagModal {
     this.modalEl = document.createElement('div');
     this.modalEl.className = 'otag-modal';
 
-    // Header
+    // 1. Header with Icon Badge, Titles and ESC shortcut tag
     const header = document.createElement('div');
     header.className = 'otag-header';
-
-    const titleWrap = document.createElement('div');
-    titleWrap.className = 'otag-title-wrap';
-    titleWrap.innerHTML = `
-      <span class="otag-icon">${icon('splitH')}</span>
-      <span class="otag-title">Otağ · Workspaces</span>
+    header.innerHTML = `
+      <div class="otag-title-wrap">
+        <div class="otag-icon-badge">
+          ${icon('splitH')}
+        </div>
+        <div class="otag-title-col">
+          <div class="otag-title-row">
+            <span class="otag-title">Otağ · Workspaces</span>
+            <span class="otag-version-badge">v1.1.1</span>
+          </div>
+          <span class="otag-subtitle">Save, restore, and organize multi-tab & split-pane developer layouts</span>
+        </div>
+      </div>
+      <div class="otag-header-actions">
+        <span class="otag-kbd-hint">ESC</span>
+        <button type="button" class="otag-close-btn" title="Close (Esc)">
+          ${icon('x')}
+        </button>
+      </div>
     `;
 
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'otag-close-btn';
-    closeBtn.title = 'Close (Esc)';
-    closeBtn.innerHTML = icon('x');
-    closeBtn.addEventListener('click', () => this.close());
+    header.querySelector('.otag-close-btn')?.addEventListener('click', () => this.close());
 
-    header.append(titleWrap, closeBtn);
-
-    // Create New Workspace Form
+    // 2. Create New Workspace Floating Card
     this.createSectionEl = document.createElement('div');
-    this.createSectionEl.className = 'otag-save-box';
+    this.createSectionEl.className = 'otag-save-card';
     this.createSectionEl.innerHTML = `
-      <div class="otag-save-header">
-        <span>Save Current Window as New Workspace</span>
+      <div class="otag-save-card-header">
+        <div class="otag-save-indicator"></div>
+        <span class="otag-save-title">Save Current Window Layout</span>
       </div>
-      <div class="otag-save-inputs">
-        <input type="text" class="otag-input otag-name-input" placeholder="Workspace name (e.g. Microservices Dev, Frontend Cluster)" spellcheck="false" />
-        <input type="text" class="otag-input otag-desc-input" placeholder="Description (optional)" spellcheck="false" />
+      <div class="otag-save-grid">
+        <div class="otag-input-wrap otag-name-wrap">
+          <span class="otag-input-icon">${icon('terminal')}</span>
+          <input type="text" class="otag-input otag-name-input" placeholder="Workspace name (e.g. Backend API, Fullstack Dev, Docker Cluster)" spellcheck="false" />
+        </div>
+        <div class="otag-input-wrap otag-desc-wrap">
+          <span class="otag-input-icon">${icon('edit')}</span>
+          <input type="text" class="otag-input otag-desc-input" placeholder="Description or tags (optional)" spellcheck="false" />
+        </div>
         <button type="button" class="btn btn-primary otag-save-btn">
           ${icon('plus')} Save Workspace
         </button>
@@ -70,24 +85,50 @@ export class OtagModal {
     this.nameInputEl = this.createSectionEl.querySelector('.otag-name-input')!;
     this.descInputEl = this.createSectionEl.querySelector('.otag-desc-input')!;
     this.saveBtnEl = this.createSectionEl.querySelector('.otag-save-btn')!;
-
     this.saveBtnEl.addEventListener('click', () => void this.handleSaveCurrent());
 
-    // Search bar
+    // 3. Search Bar with Quick Filter Count
+    const searchSection = document.createElement('div');
+    searchSection.className = 'otag-search-section';
+
     const searchWrap = document.createElement('div');
-    searchWrap.className = 'otag-search-wrap';
+    searchWrap.className = 'otag-search-input-wrap';
+    searchWrap.innerHTML = `
+      <span class="otag-search-icon">${icon('search')}</span>
+    `;
+
     this.searchInputEl = document.createElement('input');
     this.searchInputEl.type = 'text';
     this.searchInputEl.className = 'otag-search-input';
-    this.searchInputEl.placeholder = 'Search workspaces (Type to filter, Enter to load)...';
+    this.searchInputEl.placeholder = 'Search workspaces (Use ↑↓ to navigate, Enter to launch)...';
     this.searchInputEl.spellcheck = false;
     searchWrap.appendChild(this.searchInputEl);
 
-    // List container
+    this.countBadgeEl = document.createElement('span');
+    this.countBadgeEl.className = 'otag-count-badge';
+    this.countBadgeEl.textContent = '0 Workspaces';
+
+    searchSection.append(searchWrap, this.countBadgeEl);
+
+    // 4. List container
     this.listContainerEl = document.createElement('div');
     this.listContainerEl.className = 'otag-list-container';
 
-    this.modalEl.append(header, this.createSectionEl, searchWrap, this.listContainerEl);
+    // 5. Footer Quick Tip
+    const footer = document.createElement('div');
+    footer.className = 'otag-footer';
+    footer.innerHTML = `
+      <div class="otag-footer-tip">
+        <span><kbd>Enter</kbd> Launch Selected</span>
+        <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
+        <span><kbd>Esc</kbd> Close</span>
+      </div>
+      <div class="otag-footer-stats">
+        <span>💾 %APPDATA%/Bitig/workspaces.json</span>
+      </div>
+    `;
+
+    this.modalEl.append(header, this.createSectionEl, searchSection, this.listContainerEl, footer);
     this.backdropEl.appendChild(this.modalEl);
     this.rootEl.appendChild(this.backdropEl);
 
@@ -120,6 +161,16 @@ export class OtagModal {
     });
 
     this.nameInputEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        void this.handleSaveCurrent();
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        this.close();
+      }
+    });
+
+    this.descInputEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
         void this.handleSaveCurrent();
@@ -179,6 +230,8 @@ export class OtagModal {
         .sort((a, b) => b.score - a.score)
         .map((item) => item.workspace);
     }
+
+    this.countBadgeEl.textContent = `${this.filteredWorkspaces.length} Workspace${this.filteredWorkspaces.length !== 1 ? 's' : ''}`;
     this.selectedIndex = 0;
     this.renderList();
   }
@@ -186,7 +239,7 @@ export class OtagModal {
   private selectIndex(index: number): void {
     if (this.filteredWorkspaces.length === 0) return;
     this.selectedIndex = Math.max(0, Math.min(index, this.filteredWorkspaces.length - 1));
-    const items = this.listContainerEl.querySelectorAll('.otag-item');
+    const items = this.listContainerEl.querySelectorAll('.otag-card');
     items.forEach((item, i) => {
       item.classList.toggle('selected', i === this.selectedIndex);
       if (i === this.selectedIndex) {
@@ -200,46 +253,69 @@ export class OtagModal {
 
     if (this.filteredWorkspaces.length === 0) {
       const empty = document.createElement('div');
-      empty.className = 'otag-empty';
-      empty.textContent = 'No workspaces found. Save your current window layout above!';
+      empty.className = 'otag-empty-state';
+      empty.innerHTML = `
+        <div class="otag-empty-icon">${icon('splitH')}</div>
+        <div class="otag-empty-title">No Saved Workspaces Found</div>
+        <div class="otag-empty-desc">
+          Save your current multi-tab and split-pane layout using the form above to easily restore it later.
+        </div>
+      `;
       this.listContainerEl.appendChild(empty);
       return;
     }
 
     this.filteredWorkspaces.forEach((w, index) => {
       const item = document.createElement('div');
-      item.className = `otag-item ${index === this.selectedIndex ? 'selected' : ''}`;
+      item.className = `otag-card ${index === this.selectedIndex ? 'selected' : ''}`;
 
       const tabCount = w.tabs?.length || 0;
       let totalPanes = 0;
+      const profileIds = new Set<string>();
+
       for (const t of w.tabs || []) {
         totalPanes += this.countPanes(t.root);
+        if (t.profileId) profileIds.add(t.profileId);
       }
 
+      // Date formatting
+      const dateStr = w.updatedAt ? this.formatDate(w.updatedAt) : '';
+
       item.innerHTML = `
-        <div class="otag-item-main">
-          <div class="otag-item-header">
-            <span class="otag-item-name">${this.escapeHtml(w.name)}</span>
-            <span class="otag-item-badge">${tabCount} tab${tabCount > 1 ? 's' : ''} · ${totalPanes} pane${totalPanes > 1 ? 's' : ''}</span>
+        <div class="otag-card-glow"></div>
+        <div class="otag-card-content">
+          <div class="otag-card-header">
+            <div class="otag-card-title-group">
+              <span class="otag-card-name">${this.escapeHtml(w.name)}</span>
+              ${dateStr ? `<span class="otag-card-date">${dateStr}</span>` : ''}
+            </div>
+            <div class="otag-card-badges">
+              <span class="otag-badge otag-badge-tabs" title="Number of tabs">
+                ${icon('terminal')} ${tabCount} Tab${tabCount !== 1 ? 's' : ''}
+              </span>
+              <span class="otag-badge otag-badge-panes" title="Number of split panes">
+                ${icon('splitH')} ${totalPanes} Pane${totalPanes !== 1 ? 's' : ''}
+              </span>
+            </div>
           </div>
-          ${w.description ? `<div class="otag-item-desc">${this.escapeHtml(w.description)}</div>` : ''}
+          ${w.description ? `<div class="otag-card-desc">${this.escapeHtml(w.description)}</div>` : ''}
         </div>
-        <div class="otag-item-actions">
-          <button type="button" class="btn btn-sm btn-primary otag-apply-btn" title="Launch Workspace">
-            Launch
+        <div class="otag-card-actions">
+          <button type="button" class="btn btn-primary otag-btn-launch" title="Launch this Workspace (Enter)">
+            <span class="otag-btn-icon">${icon('sparkle')}</span> Launch
           </button>
-          <button type="button" class="btn btn-sm btn-danger otag-delete-btn" title="Delete Workspace">
+          <button type="button" class="otag-btn-delete" title="Delete Workspace">
             ${icon('x')}
           </button>
         </div>
       `;
 
-      item.querySelector('.otag-apply-btn')?.addEventListener('click', (e) => {
+      item.querySelector('.otag-btn-launch')?.addEventListener('click', (e) => {
         e.stopPropagation();
         void this.applyWorkspace(w);
       });
 
-      item.querySelector('.otag-delete-btn')?.addEventListener('click', async (e) => {
+      item.querySelector('.otag-btn-delete')?.addEventListener('click', async (e) => {
         e.stopPropagation();
         await window.bitig.workspace.delete(w.id);
         await this.refreshWorkspaces();
@@ -261,6 +337,19 @@ export class OtagModal {
       return this.countPanes(node.children[0]) + this.countPanes(node.children[1]);
     }
     return 1;
+  }
+
+  private formatDate(timestamp: number): string {
+    const diffMs = Date.now() - timestamp;
+    const diffMin = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMin / 60);
+    const diffDays = Math.floor(diffHours / 24);
+
+    if (diffMin < 1) return 'Just now';
+    if (diffMin < 60) return `${diffMin}m ago`;
+    if (diffHours < 24) return `${diffHours}h ago`;
+    if (diffDays < 7) return `${diffDays}d ago`;
+    return new Date(timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   }
 
   private async handleSaveCurrent(): Promise<void> {

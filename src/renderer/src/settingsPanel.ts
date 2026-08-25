@@ -447,92 +447,169 @@ export class SettingsPanel {
   private buildAboutSection(): HTMLElement {
     const section = this.buildSection('About Bitig & Updates');
 
-    const desc = document.createElement('p');
-    desc.className = 'settings-desc';
-    desc.textContent =
-      'Bitig is a fast, customizable, 100% local Windows terminal built with Electron, xterm.js, and ConPTY.';
-
-    const versionRow = document.createElement('div');
-    versionRow.className = 'settings-row';
-    versionRow.innerHTML = `
-      <span class="settings-label">Installed Version:</span>
-      <span class="settings-badge" style="color: #7dd3fc; font-weight: bold; background: rgba(56, 189, 248, 0.15); padding: 4px 10px; border-radius: 9999px;">v1.1.0</span>
+    // 1. Hero Brand Card
+    const heroCard = document.createElement('div');
+    heroCard.className = 'about-hero-card';
+    heroCard.innerHTML = `
+      <div class="about-hero-glow"></div>
+      <div class="about-hero-header">
+        <div class="about-logo-badge">
+          <span class="about-logo-icon">${icon('terminal')}</span>
+        </div>
+        <div class="about-hero-title-col">
+          <div class="about-hero-title-row">
+            <h3 class="about-app-title">Bitig Terminal</h3>
+            <span class="about-version-tag">
+              <span class="about-version-dot"></span>
+              v1.1.1 Stable
+            </span>
+          </div>
+          <p class="about-app-tagline">Customizable, GPU-Accelerated Local Windows Terminal Built from Scratch</p>
+        </div>
+      </div>
+      <div class="about-feature-pills">
+        <span class="about-pill">🔒 100% Local & Private</span>
+        <span class="about-pill">⚡ WebGL GPU Acceleration</span>
+        <span class="about-pill">🏛️ Otağ Workspaces</span>
+        <span class="about-pill">🚀 ConPTY Architecture</span>
+      </div>
     `;
 
-    const updaterBox = document.createElement('div');
-    updaterBox.className = 'updater-box';
-    updaterBox.innerHTML = `
-      <div class="updater-status-row" style="display: flex; align-items: center; gap: 12px; margin-top: 14px;">
-        <button type="button" class="btn btn-primary updater-check-btn" style="display: inline-flex; align-items: center; gap: 6px;">
-          ${icon('sparkle')} Check for Updates
+    // 2. Live Update Hub Card
+    const updaterCard = document.createElement('div');
+    updaterCard.className = 'about-updater-card';
+    updaterCard.innerHTML = `
+      <div class="about-updater-header">
+        <div class="about-updater-icon-wrap" id="updater-status-icon">
+          ${icon('sparkle')}
+        </div>
+        <div class="about-updater-text-col">
+          <span class="about-updater-title" id="updater-title">Update Status</span>
+          <span class="about-updater-desc" id="updater-desc">Click to check for the latest releases.</span>
+        </div>
+        <button type="button" class="btn btn-primary about-updater-btn" id="updater-action-btn">
+          <span class="about-btn-icon">${icon('refresh')}</span> Check for Updates
         </button>
-        <span class="updater-status-text" style="font-size: 13px; color: #94a3b8;">Click to check GitHub releases for new versions</span>
       </div>
-      <div class="updater-progress-container hidden" style="margin-top: 12px; background: rgba(255,255,255,0.08); border-radius: 4px; height: 8px; overflow: hidden;">
-        <div class="updater-progress-bar" style="width: 0%; height: 100%; background: #38bdf8; transition: width 0.2s ease;"></div>
+      <div class="about-progress-wrap hidden" id="updater-progress-wrap">
+        <div class="about-progress-bar" id="updater-progress-bar" style="width: 0%"></div>
       </div>
     `;
 
-    const checkBtn = updaterBox.querySelector('.updater-check-btn') as HTMLButtonElement;
-    const statusText = updaterBox.querySelector('.updater-status-text') as HTMLSpanElement;
-    const progressContainer = updaterBox.querySelector('.updater-progress-container') as HTMLDivElement;
-    const progressBar = updaterBox.querySelector('.updater-progress-bar') as HTMLDivElement;
+    const checkBtn = updaterCard.querySelector('#updater-action-btn') as HTMLButtonElement;
+    const titleText = updaterCard.querySelector('#updater-title') as HTMLSpanElement;
+    const descText = updaterCard.querySelector('#updater-desc') as HTMLSpanElement;
+    const progressWrap = updaterCard.querySelector('#updater-progress-wrap') as HTMLDivElement;
+    const progressBar = updaterCard.querySelector('#updater-progress-bar') as HTMLDivElement;
 
     checkBtn.addEventListener('click', async () => {
       checkBtn.disabled = true;
-      statusText.textContent = 'Checking for updates...';
+      titleText.textContent = 'Checking for updates...';
+      descText.textContent = 'Querying GitHub Releases for new versions...';
       try {
         const res = await window.bitig.updater.check();
         checkBtn.disabled = false;
         if (res.status === 'available') {
-          statusText.textContent = `Update available: v${res.version || ''}`;
-          checkBtn.textContent = 'Download Update';
+          titleText.textContent = `New Version Available: v${res.version || ''}`;
+          descText.textContent = 'New features and performance improvements are ready to download.';
+          checkBtn.innerHTML = `<span class="about-btn-icon">${icon('sparkle')}</span> Download Now`;
           checkBtn.onclick = async () => {
             checkBtn.disabled = true;
             await window.bitig.updater.download();
           };
         } else if (res.status === 'not-available') {
-          statusText.textContent = res.error || 'You are running the latest version.';
+          titleText.textContent = 'Bitig is Up to Date (v1.1.1)';
+          descText.textContent = 'You are running the latest stable version.';
+          checkBtn.innerHTML = `<span class="about-btn-icon">${icon('refresh')}</span> Check Again`;
         } else if (res.status === 'error') {
-          statusText.textContent = res.error || 'Update check failed';
+          titleText.textContent = 'Update Check Failed';
+          descText.textContent = res.error || 'Please check your internet connection.';
+          checkBtn.innerHTML = `<span class="about-btn-icon">${icon('refresh')}</span> Try Again`;
         }
       } catch (err) {
         checkBtn.disabled = false;
-        statusText.textContent = (err as Error).message;
+        titleText.textContent = 'Error Occurred';
+        descText.textContent = (err as Error).message;
       }
     });
 
     window.bitig.updater.onStatusChanged((status) => {
       if (status.status === 'downloading' && status.progress) {
-        progressContainer.classList.remove('hidden');
+        progressWrap.classList.remove('hidden');
         progressBar.style.width = `${status.progress.percent}%`;
-        statusText.textContent = `Downloading: ${status.progress.percent}% (${Math.round(status.progress.transferred / 1024 / 1024)}MB / ${Math.round(status.progress.total / 1024 / 1024)}MB)`;
+        titleText.textContent = `Downloading Update: ${Math.round(status.progress.percent)}%`;
+        descText.textContent = `${Math.round(status.progress.transferred / 1024 / 1024)} MB / ${Math.round(status.progress.total / 1024 / 1024)} MB downloaded.`;
       } else if (status.status === 'downloaded') {
-        progressContainer.classList.add('hidden');
-        statusText.textContent = 'Update downloaded and verified!';
+        progressWrap.classList.add('hidden');
+        titleText.textContent = 'Update Ready to Install!';
+        descText.textContent = 'Verified release package. Restart Bitig to apply the update.';
         checkBtn.disabled = false;
-        checkBtn.textContent = 'Restart to Apply';
+        checkBtn.innerHTML = `<span class="about-btn-icon">${icon('sparkle')}</span> Restart & Apply`;
         checkBtn.onclick = () => window.bitig.updater.install();
       }
     });
 
-    const linksRow = document.createElement('div');
-    linksRow.className = 'settings-row';
-    linksRow.style.marginTop = '16px';
-    linksRow.innerHTML = `
-      <button type="button" class="settings-btn-secondary" id="open-github-btn">
-        ${icon('code')} GitHub Repository
+    // 3. Technical Specs Grid
+    const specsGrid = document.createElement('div');
+    specsGrid.className = 'about-specs-grid';
+    specsGrid.innerHTML = `
+      <div class="about-spec-card">
+        <span class="about-spec-label">Graphics Engine</span>
+        <span class="about-spec-val" style="color: #38bdf8;">WebGL 2.0 (GPU)</span>
+        <span class="about-spec-sub">High FPS & Zero CPU Spikes</span>
+      </div>
+      <div class="about-spec-card">
+        <span class="about-spec-label">PTY Core</span>
+        <span class="about-spec-val" style="color: #a78bfa;">Windows ConPTY</span>
+        <span class="about-spec-sub">Native Windows Console</span>
+      </div>
+      <div class="about-spec-card">
+        <span class="about-spec-label">Privacy</span>
+        <span class="about-spec-val" style="color: #4ade80;">100% Local / Offline</span>
+        <span class="about-spec-sub">Encrypted via DPAPI</span>
+      </div>
+      <div class="about-spec-card">
+        <span class="about-spec-label">Architecture</span>
+        <span class="about-spec-val" style="color: #f472b6;">x64 Windows NT</span>
+        <span class="about-spec-sub">Electron 43 & Node.js</span>
+      </div>
+    `;
+
+    // 4. Links and Community Row
+    const linksGrid = document.createElement('div');
+    linksGrid.className = 'about-links-grid';
+    linksGrid.innerHTML = `
+      <button type="button" class="about-link-card" id="open-github-btn">
+        <span class="about-link-icon">${icon('code')}</span>
+        <div class="about-link-text">
+          <span class="about-link-title">GitHub Repository</span>
+          <span class="about-link-sub">Explore source code and star project</span>
+        </div>
       </button>
-      <button type="button" class="settings-btn-secondary" id="open-workspaces-btn">
-        ${icon('splitH')} Manage Workspaces
+      <button type="button" class="about-link-card" id="open-issues-btn">
+        <span class="about-link-icon">${icon('edit')}</span>
+        <div class="about-link-text">
+          <span class="about-link-title">Report Issue / Request</span>
+          <span class="about-link-sub">Submit feedback or feature requests</span>
+        </div>
       </button>
     `;
 
-    linksRow.querySelector('#open-github-btn')?.addEventListener('click', () => {
+    linksGrid.querySelector('#open-github-btn')?.addEventListener('click', () => {
       void window.bitig.cockpit.openUrl('https://github.com/sametgurtuna/bitig');
     });
 
-    section.append(desc, versionRow, updaterBox, linksRow);
+    linksGrid.querySelector('#open-issues-btn')?.addEventListener('click', () => {
+      void window.bitig.cockpit.openUrl('https://github.com/sametgurtuna/bitig/issues');
+    });
+
+    const footerText = document.createElement('div');
+    footerText.className = 'about-footer-info';
+    footerText.innerHTML = `
+      <span>Developed by <strong>Samet Gürtuna</strong> · Open source software licensed under MIT.</span>
+    `;
+
+    section.append(heroCard, updaterCard, specsGrid, linksGrid, footerText);
     return section;
   }
 

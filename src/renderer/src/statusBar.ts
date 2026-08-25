@@ -52,9 +52,9 @@ export class StatusBar {
       </div>
 
       <div class="status-bar-right">
-        <button type="button" class="status-bar-item status-bar-update hidden" id="status-update" title="Update Ready. Click to Restart & Apply.">
+        <button type="button" class="status-bar-item status-bar-update hidden" id="status-update" title="Update Ready. Click to restart and apply.">
           <span class="status-update-dot"></span>
-          <span id="status-update-text">v1.1.0 Ready</span>
+          <span id="status-update-text">v1.1.1 Ready</span>
         </button>
         <div class="status-bar-plugins" id="status-plugins"></div>
         <div class="status-bar-item status-bar-encoding" title="Character Encoding">UTF-8</div>

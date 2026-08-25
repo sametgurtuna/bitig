@@ -12,8 +12,51 @@
 
 | Version | Date | Headline |
 |---|---|---|
-| [**1.0.4**](#104---2026-08-21) | 2026-08-21 | Intelligent multi-level path completion & Tab-Tab directory traversal |
+| [**1.1.1**](#111---2026-08-25) | 2026-08-25 | UI overhaul for Otağ Workspaces & About Hub with full English localization |
+| [**1.1.0**](#110---2026-08-25) | 2026-08-25 | Otağ Workspaces & Tree Sessions, WebGL GPU acceleration, Explorer Context Menu, Auto-updater |
+| [1.0.4](#104---2026-08-21) | 2026-08-21 | Intelligent multi-level path completion & Tab-Tab directory traversal |
 | [1.0.3](#103---2026-08-20) | 2026-08-20 | Full English localization, modern animated toggle switches, deduplication |
+
+---
+
+## [1.1.1] - 2026-08-25
+
+### Changed & Improved
+
+- **Complete Visual Overhaul for Otağ Workspaces (`src/renderer/src/otagModal.ts`, `src/renderer/src/style.css`):**
+  - Redesigned with glassmorphic cards, glowing cyan accents, floating save box, relative timestamp formatting, and badge counters.
+  - Added comprehensive keyboard navigation (`↑↓` navigate, `Enter` launch, `Esc` dismiss).
+- **Redesigned About & Updates Hub (`src/renderer/src/settingsPanel.ts`, `src/renderer/src/style.css`):**
+  - Brand hero card with live pulsing status badge, technical specs 2x2 grid (Graphics engine, PTY core, privacy, platform), and interactive update center.
+- **100% Consistent English Localization:**
+  - Standardized all newly added dialogs, placeholders, and tooltips to idiomatic English.
+
+---
+
+## [1.1.0] - 2026-08-25
+
+### Added
+
+- **Otağ — Project Workspaces & Recursive Tree Sessions (`Ctrl+Shift+O`):**
+  - Full binary tree serialization and restoration for arbitrary nested splits (`row`/`column`), split ratios, and working directories.
+  - Dedicated Workspaces dialog (`Ctrl+Shift+O`) to save, search, launch, and delete layouts.
+  - Support for `%APPDATA%/Bitig/workspaces.json` and `.bitig/workspace.json`.
+- **WebGL GPU Hardware Acceleration (`@xterm/addon-webgl`):**
+  - GPU-accelerated text rendering with automatic fallback to DOM renderer upon WebGL context loss.
+  - Toggleable in Settings -> Terminal.
+- **Windows Explorer Context Menu & `bitig .` CLI:**
+  - Integrated NSIS registry script (`build/installer.nsh`) for "Open in Bitig Terminal" on right-click in Windows Explorer.
+  - Dynamic HKCU registry toggle in Settings.
+  - CLI argument forwarding supporting `bitig .` and target folder paths.
+- **Terminal Drag & Drop File Path Insertion:**
+  - Visual neon drop border (`.pane-drag-over`) and automatic quoting for spaces (`"C:\Program Files\..."`).
+- **Multi-Pane Regex Search (`Ctrl+Shift+F`):**
+  - Added `◫ Panes` toggle to search all split terminals in the active tab simultaneously.
+  - Real-time regex syntax error validation with visual red glow indicators.
+- **Automated Update Pipeline (`electron-updater`):**
+  - Background update checking against GitHub Releases with progress tracking and status bar notification pill.
+
+---
 | [1.0.2](#102---2026-08-20) | 2026-08-20 | Smarter inline suggestions, Tab no longer steals focus |
 | [1.0.1](#101---2026-08-20) | 2026-08-20 | Inline command suggestions, true multi-window, live working-directory tab titles |
 | [1.0.0](#100---2026-08-20) | 2026-08-20 | Stable release: plugin runtime, Windows installer, compact icon-driven UI |

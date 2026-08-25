@@ -2,7 +2,7 @@
 
 # Bitig Roadmap
 
-<sub>Every milestone through <b>1.0.4</b> is shipped. This document is the design record behind them, and the plan for what comes next.</sub>
+<sub>Every milestone through <b>1.1.1</b> is shipped. This document is the design record behind them, and the plan for what comes next.</sub>
 
 <sub><a href="README.md">README</a> · <a href="FEATURES.md">Features</a> · <a href="CHANGELOG.md">Changelog</a></sub>
 
@@ -18,7 +18,7 @@ decisions are made and revisited once real usage exposes wrong assumptions.
 
 **Status legend:** `[ ]` not started · `[~]` in progress · `[x]` done.
 
-**Current state:** version 1.0.4 is released. Milestones 1 through 20 are
+**Current state:** version 1.1.1 is released. Milestones 1 through 22 are
 complete and shipped as an NSIS installer and a portable executable for
 Windows 11 x64. Work beyond this point is tracked under
 [Post-1.0 Direction](#post-10-direction).
@@ -1174,6 +1174,49 @@ mute until the line is genuinely reset (`Enter`, `Ctrl+C`, `Ctrl+U`, `Ctrl+L`,
 
 ---
 
+## Milestone 21 - Workspaces ("Otağ"), WebGL GPU Acceleration & Explorer Integration (`1.1.0`, done)
+
+**Goal:** Provide full workspace persistence and restoration for arbitrary nested split layouts, enable buttery-smooth GPU text rendering via WebGL, and seamlessly integrate Bitig with the Windows operating system.
+
+### Technical approach
+
+1. **Otağ Workspace Binary Tree Engine (`workspaceTypes.ts`, `workspaceStore.ts`, `tabs.ts`):** Full recursive serialization of `SavedPaneNode` structures (`split`/`leaf`, ratios, directions, custom titles, working directories) to `%APPDATA%/Bitig/workspaces.json` and `.bitig/workspace.json`.
+2. **WebGL 2.0 Hardware Acceleration (`panes.ts`):** Integration of `@xterm/addon-webgl` for high-performance GPU terminal rendering with automatic DOM fallback.
+3. **Windows Explorer Integration (`build/installer.nsh`, `workspaceStore.ts`, `main.ts`):** NSIS right-click context menu "Open in Bitig Terminal", registry management, and CLI parameter parsing for `bitig .`.
+4. **Terminal Drag & Drop Path Insertion (`panes.ts`):** Visual drag-over styling and automated shell path quoting.
+5. **Multi-Pane Regex Search (`searchBar.ts`):** Search across all split terminals simultaneously with real-time regex syntax validation.
+6. **Auto-Updater Integration (`updaterManager.ts`, `updaterChannels.ts`):** Seamless update pipeline via `electron-updater` and GitHub Releases.
+
+### Sub-tasks
+
+- [x] Create workspace data contracts and handlers.
+- [x] Build WebGL addon lifecycle management with error fallbacks.
+- [x] Implement NSIS registry hooks and dynamic HKCU settings toggle.
+- [x] Add terminal drag-and-drop file path formatting.
+- [x] Extend search bar with multi-pane toggle and regex validator.
+- [x] Wire `electron-updater` background download and status bar notifications.
+
+---
+
+## Milestone 22 - UI/UX Overhaul for Otağ & About Hub (`1.1.1`, done)
+
+**Goal:** Deliver a high-end, glassmorphic visual interface for the Otağ Workspace manager and About & Updates Hub, paired with comprehensive English localization.
+
+### Technical approach
+
+1. **Otağ Redesign (`otagModal.ts`, `style.css`):** Glassmorphic header, floating save card, search filters with workspace counter, colored pane/tab badges, relative date formatting, and keyboard shortcuts.
+2. **About & Updates Redesign (`settingsPanel.ts`, `style.css`):** Hero branding card with live pulsing status indicator, animated gradient download progress bar, 2x2 technical specs grid, and community action cards.
+3. **Global Localization Standardization:** 100% consistent English labels, placeholders, and tooltips across all newly introduced surfaces.
+
+### Sub-tasks
+
+- [x] Redesign `OtagModal` markup, styles, and relative timestamp calculations.
+- [x] Overhaul `buildAboutSection` in `settingsPanel.ts` with specs grid and progress bar.
+- [x] Standardize all UI strings across the application to English.
+- [x] Verify build and package `1.1.1` installers.
+
+---
+
 ## Post-1.0 Direction
 
 Nothing below is scheduled. These are the candidates that survived 1.0 without
@@ -1182,7 +1225,6 @@ making the cut, kept here so the reasoning is not lost.
 | Candidate | Why it is interesting | What blocks it today |
 |---|---|---|
 | **Render-layer secret masking** | Secret Shield currently sanitizes on the way into history. Masking in the terminal viewport itself would also cover screen sharing and recordings. | Needs a per-cell overlay that survives reflow, resize and scrollback without measurable input latency. |
-| **Auto-updater** | An `electron-updater` feed would close the gap between a release and users actually running it. | Requires a signed release pipeline and a hosting decision; unsigned auto-update is worse than none. |
 | **Plugin theme and OSC contributions** | Plugins can add widgets and actions but not themes or custom OSC handlers. | The permission model needs two more scopes, and OSC handlers touch the hot output path. |
 | **Plugin marketplace or registry** | Manual folder drops do not scale past a handful of plugins. | A registry implies trust, review and signing. Out of scope until the plugin API itself is stable. |
 | **Serial and SSH profiles** | Would make Bitig useful for embedded and remote work, not just local shells. | Credential storage is a security design problem, not a UI one. |
