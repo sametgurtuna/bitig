@@ -23,12 +23,19 @@ import {
   type AiPromptResponse,
   type AiExplainErrorRequest
 } from '../shared/aiTypes';
-
 import {
   PLUGIN_CHANNELS,
   type PluginState,
   type PluginContributions
 } from '../shared/pluginTypes';
+import {
+  WORKSPACE_CHANNELS,
+  type BitigWorkspace
+} from '../shared/workspaceTypes';
+import {
+  UPDATER_CHANNELS,
+  type UpdateStatus
+} from '../shared/updaterTypes';
 
 // nodeIntegration kapali, contextIsolation acik: renderer'a sadece bu daralmis
 // API yuzeyi contextBridge ile sunulur, dogrudan Node/Electron erisimi verilmez.
@@ -207,6 +214,35 @@ const pluginsApi = {
   }
 };
 
+const workspaceApi = {
+  list: (): Promise<BitigWorkspace[]> => ipcRenderer.invoke(WORKSPACE_CHANNELS.list),
+  get: (id: string): Promise<BitigWorkspace | null> =>
+    ipcRenderer.invoke(WORKSPACE_CHANNELS.get, id),
+  save: (workspace: BitigWorkspace): Promise<BitigWorkspace> =>
+    ipcRenderer.invoke(WORKSPACE_CHANNELS.save, workspace),
+  delete: (id: string): Promise<boolean> =>
+    ipcRenderer.invoke(WORKSPACE_CHANNELS.delete, id),
+  loadFile: (path: string): Promise<BitigWorkspace | null> =>
+    ipcRenderer.invoke(WORKSPACE_CHANNELS.loadFile, path),
+  registerContextMenu: (enable: boolean): Promise<boolean> =>
+    ipcRenderer.invoke(WORKSPACE_CHANNELS.registerContextMenu, enable),
+  isContextMenuRegistered: (): Promise<boolean> =>
+    ipcRenderer.invoke(WORKSPACE_CHANNELS.isContextMenuRegistered)
+};
+
+const updaterApi = {
+  check: (): Promise<UpdateStatus> => ipcRenderer.invoke(UPDATER_CHANNELS.check),
+  download: (): Promise<void> => ipcRenderer.invoke(UPDATER_CHANNELS.download),
+  install: (): Promise<void> => ipcRenderer.invoke(UPDATER_CHANNELS.install),
+  getStatus: (): Promise<UpdateStatus> => ipcRenderer.invoke(UPDATER_CHANNELS.getStatus),
+  onStatusChanged: (listener: (status: UpdateStatus) => void): (() => void) => {
+    const subscription = (_event: Electron.IpcRendererEvent, status: UpdateStatus): void =>
+      listener(status);
+    ipcRenderer.on(UPDATER_CHANNELS.statusChanged, subscription);
+    return () => ipcRenderer.removeListener(UPDATER_CHANNELS.statusChanged, subscription);
+  }
+};
+
 export type BitigApi = {
   pty: typeof ptyApi;
   windowControls: typeof windowApi;
@@ -220,6 +256,8 @@ export type BitigApi = {
   quake: typeof quakeApi;
   ai: typeof aiApi;
   plugins: typeof pluginsApi;
+  workspace: typeof workspaceApi;
+  updater: typeof updaterApi;
 };
 
 const bitigApi: BitigApi = {
@@ -234,7 +272,9 @@ const bitigApi: BitigApi = {
   completion: completionApi,
   quake: quakeApi,
   ai: aiApi,
-  plugins: pluginsApi
+  plugins: pluginsApi,
+  workspace: workspaceApi,
+  updater: updaterApi
 };
 
 contextBridge.exposeInMainWorld('bitig', bitigApi);

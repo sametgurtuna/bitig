@@ -1,3 +1,4 @@
+/// <reference path="./bitig.d.ts" />
 import type { ILink, Terminal } from '@xterm/xterm';
 
 /**

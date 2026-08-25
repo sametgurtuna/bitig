@@ -30,6 +30,7 @@ export type ActionId =
   | 'profile.open8'
   | 'profile.open9'
   | 'broadcast.toggle'
+  | 'workspace.manage'
   | 'ai.prompt';
 
 export type ActionCategory = 'Tabs' | 'Panes' | 'View & Search' | 'Application';
@@ -217,6 +218,13 @@ export const ACTION_DEFINITIONS: ActionDefinition[] = [
     category: 'Panes',
     defaultKeys: 'Alt+Shift+I',
     description: 'Sends input to every pane in the active tab at once (Broadcast Input)'
+  },
+  {
+    id: 'workspace.manage',
+    name: 'Otağ (Workspace Manager)',
+    category: 'Application',
+    defaultKeys: 'Ctrl+Shift+O',
+    description: 'Save, load, and manage multi-tab and split-pane project workspaces'
   },
   {
     id: 'ai.prompt',

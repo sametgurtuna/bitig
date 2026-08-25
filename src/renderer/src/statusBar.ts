@@ -52,6 +52,10 @@ export class StatusBar {
       </div>
 
       <div class="status-bar-right">
+        <button type="button" class="status-bar-item status-bar-update hidden" id="status-update" title="Update Ready. Click to Restart & Apply.">
+          <span class="status-update-dot"></span>
+          <span id="status-update-text">v1.1.0 Ready</span>
+        </button>
         <div class="status-bar-plugins" id="status-plugins"></div>
         <div class="status-bar-item status-bar-encoding" title="Character Encoding">UTF-8</div>
         <div class="status-bar-item status-bar-cursor" id="status-cursor" title="Cursor Position (Line, Column)">Ln 1, Col 1</div>
@@ -74,6 +78,20 @@ export class StatusBar {
 
     this.broadcastEl.addEventListener('click', () => this.callbacks.onToggleBroadcast());
     this.bilgeEl.addEventListener('click', () => this.callbacks.onOpenBilge());
+
+    const updateBtn = this.el.querySelector('#status-update') as HTMLButtonElement;
+    if (updateBtn) {
+      updateBtn.addEventListener('click', () => {
+        window.bitig.updater.install();
+      });
+      window.bitig.updater.onStatusChanged((status) => {
+        if (status.status === 'downloaded') {
+          updateBtn.classList.remove('hidden');
+          const text = updateBtn.querySelector('#status-update-text');
+          if (text && status.version) text.textContent = `v${status.version} Ready`;
+        }
+      });
+    }
   }
 
   updatePluginWidgets(widgets: StatusBarWidgetContribution[]): void {

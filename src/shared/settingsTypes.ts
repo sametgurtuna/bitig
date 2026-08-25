@@ -47,6 +47,8 @@ export interface TerminalSettings {
   inlineSuggestions?: boolean;
   /** Kabuga OSC 7 prompt kancasi enjekte et (canli calisma dizini takibi). */
   shellIntegration?: boolean;
+  /** WebGL GPU donanim hizlandirmali render motoru (varsayilan: acik). */
+  webglRenderer?: boolean;
 }
 
 export interface TelemetrySettings {

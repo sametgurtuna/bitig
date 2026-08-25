@@ -1,7 +1,10 @@
+/// <reference path="./bitig.d.ts" />
 import { Terminal, type ITheme } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { SearchAddon } from '@xterm/addon-search';
+import { WebglAddon } from '@xterm/addon-webgl';
+import type { SavedPaneNode, SavedPaneLeaf } from '../../shared/workspaceTypes';
 import { registerSmartLinks } from './smartLinks';
 
 export type SplitDirection = 'row' | 'column';
@@ -12,6 +15,7 @@ export interface PaneLeaf {
   terminal: Terminal;
   fitAddon: FitAddon;
   searchAddon: SearchAddon;
+  webglAddon?: WebglAddon;
   container: HTMLDivElement;
   resizeObserver: ResizeObserver;
   cwd?: string;
@@ -48,6 +52,8 @@ export interface CreatePaneLeafOptions {
   copyOnSelect?: boolean;
   pasteOnRightClick?: boolean;
   scrollback?: number;
+  /** WebGL GPU donanim hizlandirmali render etkin mi? (default: true). */
+  webglRenderer?: boolean;
   /** Ghost-text oneri katmani; Tab/Ok tuslarini kabul icin yakalayabilir. */
   inlineSuggestions?: InlineSuggestionHost;
 }
@@ -127,7 +133,55 @@ export async function createPaneLeaf(
   terminal.loadAddon(fitAddon);
   terminal.loadAddon(searchAddon);
   terminal.loadAddon(new WebLinksAddon());
+
+  let webglAddon: WebglAddon | undefined;
+  if (options?.webglRenderer !== false) {
+    try {
+      webglAddon = new WebglAddon();
+      webglAddon.onContextLoss(() => {
+        webglAddon?.dispose();
+        webglAddon = undefined;
+      });
+      terminal.loadAddon(webglAddon);
+    } catch (e) {
+      console.warn('[Bitig] WebGL addon could not be initialized, using standard renderer:', e);
+      webglAddon = undefined;
+    }
+  }
+
   terminal.open(container);
+
+  // Drag & Drop: Explorer'dan dosya/klasor suruklendiginde yolunu tirnaklayarak yapistir
+  container.addEventListener('dragover', (event) => {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    container.classList.add('pane-drag-over');
+  });
+
+  container.addEventListener('dragleave', () => {
+    container.classList.remove('pane-drag-over');
+  });
+
+  container.addEventListener('drop', (event) => {
+    event.preventDefault();
+    container.classList.remove('pane-drag-over');
+
+    const files = event.dataTransfer?.files;
+    if (files && files.length > 0) {
+      const paths: string[] = [];
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        let filePath = (file as any).path || file.name;
+        if (filePath.includes(' ') && !filePath.startsWith('"')) {
+          filePath = `"${filePath}"`;
+        }
+        paths.push(filePath);
+      }
+      if (paths.length > 0) {
+        terminal.paste(paths.join(' '));
+      }
+    }
+  });
 
   terminal.attachCustomKeyEventHandler((event) => {
     // Tab'in tarayici varsayilani odagi bir sonraki butona tasir (title bar,
@@ -174,6 +228,7 @@ export async function createPaneLeaf(
     terminal,
     fitAddon,
     searchAddon,
+    webglAddon,
     container,
     resizeObserver: null as unknown as ResizeObserver,
     cwd: options?.cwd
@@ -249,6 +304,7 @@ export async function createPaneLeaf(
 export function disposePaneLeaf(leaf: PaneLeaf): void {
   leaf.suggestions?.dispose();
   leaf.resizeObserver.disconnect();
+  leaf.webglAddon?.dispose();
   window.bitig.pty.dispose(leaf.id);
   leaf.terminal.dispose();
   leaf.container.remove();
@@ -478,4 +534,42 @@ function wirePaneDivider(
     document.addEventListener('mousemove', onMouseMove);
     document.addEventListener('mouseup', onMouseUp);
   });
+}
+
+export function serializePaneTree(node: PaneNode, profileId?: string): SavedPaneNode {
+  if (node.kind === 'leaf') {
+    return {
+      kind: 'leaf',
+      profileId,
+      cwd: node.cwd,
+      title: node.title
+    };
+  }
+  return {
+    kind: 'split',
+    direction: node.direction,
+    ratio: node.ratio,
+    children: [
+      serializePaneTree(node.children[0], profileId),
+      serializePaneTree(node.children[1], profileId)
+    ]
+  };
+}
+
+export async function deserializePaneTree(
+  savedNode: SavedPaneNode,
+  createLeafFn: (savedLeaf: SavedPaneLeaf) => Promise<PaneLeaf>
+): Promise<PaneNode> {
+  if (savedNode.kind === 'leaf') {
+    return await createLeafFn(savedNode);
+  }
+  const [leftSaved, rightSaved] = savedNode.children;
+  const leftNode = await deserializePaneTree(leftSaved, createLeafFn);
+  const rightNode = await deserializePaneTree(rightSaved, createLeafFn);
+  return {
+    kind: 'split',
+    direction: savedNode.direction,
+    ratio: savedNode.ratio,
+    children: [leftNode, rightNode]
+  };
 }

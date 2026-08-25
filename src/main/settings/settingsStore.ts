@@ -28,7 +28,8 @@ const DEFAULT_SETTINGS: BitigSettings = {
     showStatusBar: true,
     scrollback: 10000,
     inlineSuggestions: true,
-    shellIntegration: true
+    shellIntegration: true,
+    webglRenderer: true
   },
   profiles: DEFAULT_PROFILES,
   defaultProfileId: 'powershell',

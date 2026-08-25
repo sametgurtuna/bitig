@@ -1,4 +1,5 @@
 import type { ITheme } from '@xterm/xterm';
+import type { SearchAddon } from '@xterm/addon-search';
 import {
   closeLeafFromTree,
   collectLeaves,
@@ -8,6 +9,8 @@ import {
   navigateDirection,
   renderPaneTree,
   splitLeaf,
+  serializePaneTree,
+  deserializePaneTree,
   type CreatePaneLeafOptions,
   type PaneLeaf,
   type PaneNode,
@@ -18,6 +21,7 @@ import { bitigDark } from '../../shared/builtinThemes';
 import type { BitigSettings } from '../../shared/settingsTypes';
 import type { ShellProfile } from '../../shared/profileTypes';
 import type { ActionId } from '../../shared/actionTypes';
+import type { BitigWorkspace, SavedTabSession } from '../../shared/workspaceTypes';
 import { SearchBar } from './searchBar';
 import type { KeybindingManager } from './keybindings';
 import { ExecutionTelemetry } from './telemetry';
@@ -94,7 +98,7 @@ export class TabStore {
     private readonly sessionManager?: SessionManager,
     private readonly onOpenBilge?: () => void
   ) {
-    this.searchBar = new SearchBar(this.rootEl);
+    this.searchBar = new SearchBar(this.rootEl, () => this.getActiveTabSearchAddons());
     this.telemetry = telemetry || new ExecutionTelemetry();
     this.portSniffer = new PortSniffer();
     this.cwdTracker = new CwdTracker();
@@ -197,6 +201,12 @@ export class TabStore {
     return this.getProfiles().find((p) => p.id === id) || this.getDefaultProfile();
   }
 
+  getActiveTabSearchAddons(): SearchAddon[] {
+    const tab = this.getActiveTab();
+    if (!tab) return [];
+    return collectLeaves(tab.root).map((l) => l.searchAddon);
+  }
+
   async createTab(profileId?: string, cwd?: string, customTitle?: string): Promise<void> {
     const profile = this.getProfileById(profileId);
     let ptyId = '';
@@ -207,6 +217,7 @@ export class TabStore {
       copyOnSelect: this.settings?.terminal.copyOnSelect,
       pasteOnRightClick: this.settings?.terminal.pasteOnRightClick,
       scrollback: this.settings?.terminal.scrollback,
+      webglRenderer: this.settings?.terminal.webglRenderer,
       onInput: (data) => this.telemetry.handleTerminalInput(ptyId, data),
       onWrite: (leafId, data) => this.handleLeafWrite(leafId, data),
       onContextMenu: (event, leaf) => this.handlePaneContextMenu(event, leaf),
@@ -253,6 +264,111 @@ export class TabStore {
     this.renderTabPanes(tab);
     this.setActiveTab(tab.id);
     this.syncSession();
+  }
+
+  async createTabFromSaved(savedTab: SavedTabSession): Promise<void> {
+    const profile = this.getProfileById(savedTab.profileId);
+    const containerEl = document.createElement('div');
+    containerEl.className = 'tab-pane hidden';
+    this.rootEl.appendChild(containerEl);
+
+    const id = savedTab.id || crypto.randomUUID();
+    const tabTitle = savedTab.title || profile?.name || 'PowerShell';
+    const createdLeaves: PaneLeaf[] = [];
+
+    const rootNode = await deserializePaneTree(savedTab.root, async (savedLeaf) => {
+      const leafProfile = this.getProfileById(savedLeaf.profileId || savedTab.profileId);
+      let ptyId = '';
+      const options: CreatePaneLeafOptions = {
+        command: savedLeaf.command || leafProfile?.command,
+        args: savedLeaf.args || leafProfile?.args,
+        cwd: savedLeaf.cwd || leafProfile?.startingDirectory,
+        copyOnSelect: this.settings?.terminal.copyOnSelect,
+        pasteOnRightClick: this.settings?.terminal.pasteOnRightClick,
+        scrollback: this.settings?.terminal.scrollback,
+        webglRenderer: this.settings?.terminal.webglRenderer,
+        onInput: (data) => this.telemetry.handleTerminalInput(ptyId, data),
+        onWrite: (leafId, data) => this.handleLeafWrite(leafId, data),
+        onContextMenu: (event, leaf) => this.handlePaneContextMenu(event, leaf),
+        onCursorMove: (line, col) => this.statusBar?.updateCursor(line, col),
+        onCwdChange: (leafId, newCwd) => this.handleCwdChange(leafId, newCwd, true),
+        inlineSuggestions: this.createSuggestions(() => ptyId)
+      };
+
+      const leaf = await createPaneLeaf(
+        (event) => this.keybindings.isReserved(event),
+        this.currentTerminalTheme,
+        this.currentFont,
+        options
+      );
+      ptyId = leaf.id;
+      if (savedLeaf.title) leaf.title = savedLeaf.title;
+      createdLeaves.push(leaf);
+      return leaf;
+    });
+
+    const activeLeafId = createdLeaves[0]?.id || '';
+    const tab: Tab = {
+      id,
+      title: tabTitle,
+      root: rootNode,
+      activeLeafId,
+      containerEl,
+      tabEl: this.buildTabElement(id, tabTitle),
+      profileId: profile?.id || 'powershell',
+      isZoomed: false,
+      isCustomTitle: savedTab.isCustomTitle
+    };
+
+    for (const leaf of createdLeaves) {
+      leaf.terminal.onTitleChange((newTitle) => {
+        this.handleTerminalTitle(tab, leaf.id, newTitle);
+      });
+      this.leavesByPtyId.set(leaf.id, { tab, leaf });
+    }
+
+    this.tabs.push(tab);
+    this.tabsById.set(tab.id, tab);
+    this.renderTabPanes(tab);
+    this.setActiveTab(tab.id);
+    this.syncSession();
+  }
+
+  async applyWorkspace(workspace: BitigWorkspace): Promise<void> {
+    if (!workspace.tabs || workspace.tabs.length === 0) return;
+
+    const currentTabIds = this.tabs.map((t) => t.id);
+    for (const tabId of currentTabIds) {
+      this.closeTab(tabId);
+    }
+
+    for (const savedTab of workspace.tabs) {
+      await this.createTabFromSaved(savedTab);
+    }
+
+    if (this.tabs.length > 0) {
+      this.setActiveTab(this.tabs[0].id);
+    }
+  }
+
+  getCurrentWorkspaceState(name = 'New Workspace', description = ''): BitigWorkspace {
+    const savedTabs: SavedTabSession[] = this.tabs.map((t) => ({
+      id: t.id,
+      title: t.title,
+      profileId: t.profileId,
+      isCustomTitle: t.isCustomTitle,
+      root: serializePaneTree(t.root, t.profileId)
+    }));
+
+    return {
+      id: crypto.randomUUID(),
+      name,
+      description,
+      color: '#38bdf8',
+      tabs: savedTabs,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
   }
 
   async requestCloseTab(id: string): Promise<void> {
@@ -368,6 +484,7 @@ export class TabStore {
       copyOnSelect: this.settings?.terminal.copyOnSelect,
       pasteOnRightClick: this.settings?.terminal.pasteOnRightClick,
       scrollback: this.settings?.terminal.scrollback,
+      webglRenderer: this.settings?.terminal.webglRenderer,
       onInput: (data) => this.telemetry.handleTerminalInput(ptyId, data),
       onWrite: (leafId, data) => this.handleLeafWrite(leafId, data),
       onContextMenu: (event, leaf) => this.handlePaneContextMenu(event, leaf),
@@ -937,14 +1054,13 @@ export class TabStore {
   private syncSession(): void {
     if (!this.settings?.terminal.restoreSession || !this.sessionManager) return;
     const activeIndex = this.tabs.findIndex((t) => t.id === this.activeId);
-    const savedTabs = this.tabs.map((t) => {
-      const leaf = findLeaf(t.root, t.activeLeafId);
-      return {
-        profileId: t.profileId,
-        title: t.title,
-        cwd: leaf?.cwd
-      };
-    });
+    const savedTabs: SavedTabSession[] = this.tabs.map((t) => ({
+      id: t.id,
+      title: t.title,
+      profileId: t.profileId,
+      isCustomTitle: t.isCustomTitle,
+      root: serializePaneTree(t.root, t.profileId)
+    }));
     this.sessionManager.saveSession(savedTabs, activeIndex);
   }
 

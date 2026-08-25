@@ -35,7 +35,8 @@ const NAV_GROUPS: { id: string; label: string; icon: string }[] = [
   { id: 'ai', label: 'Bitig Bilge', icon: icon('sparkle') },
   { id: 'cockpit', label: 'Cockpit', icon: icon('radar') },
   { id: 'notifications', label: 'Notifications', icon: icon('bell') },
-  { id: 'plugins', label: 'Plugins', icon: icon('plug') }
+  { id: 'plugins', label: 'Plugins', icon: icon('plug') },
+  { id: 'about', label: 'About & Updates', icon: icon('sparkle') }
 ];
 
 export class SettingsPanel {
@@ -147,7 +148,8 @@ export class SettingsPanel {
       ai: [this.buildBilgeAiSection(settings)],
       cockpit: [this.buildCockpitSection(settings)],
       notifications: [this.buildTelemetrySection(settings)],
-      plugins: [this.buildPluginsSection()]
+      plugins: [this.buildPluginsSection()],
+      about: [this.buildAboutSection()]
     };
 
     const content = document.createElement('div');
@@ -389,6 +391,43 @@ export class SettingsPanel {
       }
     );
 
+    // 9. WebGL Hardware Acceleration
+    const webglRow = this.buildToggleRow(
+      'WebGL GPU Hardware Acceleration (high FPS & reduced CPU usage)',
+      settings.terminal.webglRenderer !== false,
+      (checked) => {
+        window.bitig.settings.set({ terminal: { webglRenderer: checked } });
+      }
+    );
+
+    // 10. Windows Explorer Context Menu
+    const contextMenuRow = document.createElement('div');
+    contextMenuRow.className = 'settings-row';
+    const contextMenuLabel = document.createElement('label');
+    contextMenuLabel.className = 'settings-label';
+    contextMenuLabel.textContent = 'Windows Explorer Right-Click Menu:';
+    const contextMenuBtn = document.createElement('button');
+    contextMenuBtn.type = 'button';
+    contextMenuBtn.className = 'settings-btn-secondary';
+    contextMenuBtn.textContent = 'Checking Status...';
+
+    const checkContextStatus = async (): Promise<void> => {
+      try {
+        const isRegistered = await window.bitig.workspace.isContextMenuRegistered();
+        contextMenuBtn.textContent = isRegistered ? 'Remove "Open in Bitig"' : 'Add "Open in Bitig"';
+        contextMenuBtn.onclick = async () => {
+          contextMenuBtn.disabled = true;
+          await window.bitig.workspace.registerContextMenu(!isRegistered);
+          await checkContextStatus();
+          contextMenuBtn.disabled = false;
+        };
+      } catch {
+        contextMenuBtn.textContent = 'Add "Open in Bitig"';
+      }
+    };
+    void checkContextStatus();
+    contextMenuRow.append(contextMenuLabel, contextMenuBtn);
+
     section.append(
       desc,
       copyRow,
@@ -398,8 +437,102 @@ export class SettingsPanel {
       statusRow,
       scrollRow,
       suggestRow,
-      shellIntRow
+      shellIntRow,
+      webglRow,
+      contextMenuRow
     );
+    return section;
+  }
+
+  private buildAboutSection(): HTMLElement {
+    const section = this.buildSection('About Bitig & Updates');
+
+    const desc = document.createElement('p');
+    desc.className = 'settings-desc';
+    desc.textContent =
+      'Bitig is a fast, customizable, 100% local Windows terminal built with Electron, xterm.js, and ConPTY.';
+
+    const versionRow = document.createElement('div');
+    versionRow.className = 'settings-row';
+    versionRow.innerHTML = `
+      <span class="settings-label">Installed Version:</span>
+      <span class="settings-badge" style="color: #7dd3fc; font-weight: bold; background: rgba(56, 189, 248, 0.15); padding: 4px 10px; border-radius: 9999px;">v1.1.0</span>
+    `;
+
+    const updaterBox = document.createElement('div');
+    updaterBox.className = 'updater-box';
+    updaterBox.innerHTML = `
+      <div class="updater-status-row" style="display: flex; align-items: center; gap: 12px; margin-top: 14px;">
+        <button type="button" class="btn btn-primary updater-check-btn" style="display: inline-flex; align-items: center; gap: 6px;">
+          ${icon('sparkle')} Check for Updates
+        </button>
+        <span class="updater-status-text" style="font-size: 13px; color: #94a3b8;">Click to check GitHub releases for new versions</span>
+      </div>
+      <div class="updater-progress-container hidden" style="margin-top: 12px; background: rgba(255,255,255,0.08); border-radius: 4px; height: 8px; overflow: hidden;">
+        <div class="updater-progress-bar" style="width: 0%; height: 100%; background: #38bdf8; transition: width 0.2s ease;"></div>
+      </div>
+    `;
+
+    const checkBtn = updaterBox.querySelector('.updater-check-btn') as HTMLButtonElement;
+    const statusText = updaterBox.querySelector('.updater-status-text') as HTMLSpanElement;
+    const progressContainer = updaterBox.querySelector('.updater-progress-container') as HTMLDivElement;
+    const progressBar = updaterBox.querySelector('.updater-progress-bar') as HTMLDivElement;
+
+    checkBtn.addEventListener('click', async () => {
+      checkBtn.disabled = true;
+      statusText.textContent = 'Checking for updates...';
+      try {
+        const res = await window.bitig.updater.check();
+        checkBtn.disabled = false;
+        if (res.status === 'available') {
+          statusText.textContent = `Update available: v${res.version || ''}`;
+          checkBtn.textContent = 'Download Update';
+          checkBtn.onclick = async () => {
+            checkBtn.disabled = true;
+            await window.bitig.updater.download();
+          };
+        } else if (res.status === 'not-available') {
+          statusText.textContent = res.error || 'You are running the latest version.';
+        } else if (res.status === 'error') {
+          statusText.textContent = res.error || 'Update check failed';
+        }
+      } catch (err) {
+        checkBtn.disabled = false;
+        statusText.textContent = (err as Error).message;
+      }
+    });
+
+    window.bitig.updater.onStatusChanged((status) => {
+      if (status.status === 'downloading' && status.progress) {
+        progressContainer.classList.remove('hidden');
+        progressBar.style.width = `${status.progress.percent}%`;
+        statusText.textContent = `Downloading: ${status.progress.percent}% (${Math.round(status.progress.transferred / 1024 / 1024)}MB / ${Math.round(status.progress.total / 1024 / 1024)}MB)`;
+      } else if (status.status === 'downloaded') {
+        progressContainer.classList.add('hidden');
+        statusText.textContent = 'Update downloaded and verified!';
+        checkBtn.disabled = false;
+        checkBtn.textContent = 'Restart to Apply';
+        checkBtn.onclick = () => window.bitig.updater.install();
+      }
+    });
+
+    const linksRow = document.createElement('div');
+    linksRow.className = 'settings-row';
+    linksRow.style.marginTop = '16px';
+    linksRow.innerHTML = `
+      <button type="button" class="settings-btn-secondary" id="open-github-btn">
+        ${icon('code')} GitHub Repository
+      </button>
+      <button type="button" class="settings-btn-secondary" id="open-workspaces-btn">
+        ${icon('splitH')} Manage Workspaces
+      </button>
+    `;
+
+    linksRow.querySelector('#open-github-btn')?.addEventListener('click', () => {
+      void window.bitig.cockpit.openUrl('https://github.com/sametgurtuna/bitig');
+    });
+
+    section.append(desc, versionRow, updaterBox, linksRow);
     return section;
   }
 

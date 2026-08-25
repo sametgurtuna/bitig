@@ -1,22 +1,20 @@
 /**
  * Oturum Kurtarma (Session Restore) Yoneticisi.
  *
- * Acilista onceki acik sekme profilleri, basliklari ve calisma dizinlerini
- * geri yukler ve kapanirken otomatik olarak yerel depolamaya (localStorage) kaydeder.
+ * Acilista onceki acik sekme profilleri, basliklari, calisma dizinleri ve
+ * tam split pane ikili agaclarini (PaneNode) geri yukler ve kapanirken
+ * otomatik olarak yerel depolamaya (localStorage) kaydeder.
  */
 
-export interface SavedTabSession {
-  profileId: string;
-  title: string;
-  cwd?: string;
-}
+import type { SavedTabSession } from '../../shared/workspaceTypes';
 
 export interface SavedSessionState {
   tabs: SavedTabSession[];
   activeTabIndex: number;
 }
 
-const SESSION_STORAGE_KEY = 'bitig:session_state';
+const SESSION_STORAGE_KEY = 'bitig:session_state_v2';
+const LEGACY_STORAGE_KEY = 'bitig:session_state';
 
 export class SessionManager {
   saveSession(tabs: SavedTabSession[], activeTabIndex: number): void {
@@ -34,11 +32,34 @@ export class SessionManager {
   loadSession(): SavedSessionState | null {
     try {
       const raw = localStorage.getItem(SESSION_STORAGE_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as SavedSessionState;
-      if (Array.isArray(parsed.tabs) && parsed.tabs.length > 0) {
-        return parsed;
+      if (raw) {
+        const parsed = JSON.parse(raw) as SavedSessionState;
+        if (Array.isArray(parsed.tabs) && parsed.tabs.length > 0) {
+          return parsed;
+        }
       }
+
+      // Legacy fallback
+      const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacyRaw) {
+        const parsedLegacy = JSON.parse(legacyRaw) as { tabs: Array<{ profileId: string; title: string; cwd?: string }>; activeTabIndex: number };
+        if (Array.isArray(parsedLegacy.tabs) && parsedLegacy.tabs.length > 0) {
+          return {
+            activeTabIndex: parsedLegacy.activeTabIndex,
+            tabs: parsedLegacy.tabs.map((t) => ({
+              title: t.title,
+              profileId: t.profileId,
+              root: {
+                kind: 'leaf' as const,
+                profileId: t.profileId,
+                title: t.title,
+                cwd: t.cwd
+              }
+            }))
+          };
+        }
+      }
+
       return null;
     } catch {
       return null;
@@ -48,6 +69,7 @@ export class SessionManager {
   clearSession(): void {
     try {
       localStorage.removeItem(SESSION_STORAGE_KEY);
+      localStorage.removeItem(LEGACY_STORAGE_KEY);
     } catch {
       // sessizce gec
     }

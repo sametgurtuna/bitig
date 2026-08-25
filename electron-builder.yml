@@ -43,6 +43,11 @@ win:
       arch:
         - x64
 
+publish:
+  provider: github
+  owner: sametgurtuna
+  repo: bitig
+
 nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
@@ -50,6 +55,7 @@ nsis:
   createStartMenuShortcut: true
   shortcutName: Bitig
   uninstallDisplayName: Bitig
+  include: build/installer.nsh
   artifactName: ${productName}-Setup-${version}.${ext}
 
 portable:

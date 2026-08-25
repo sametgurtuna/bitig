@@ -38,6 +38,7 @@ export class CommandPalette {
     private readonly onOpenBetik: () => void,
     private readonly onOpenHistory: () => void,
     private readonly onOpenBilge?: () => void,
+    private readonly onOpenWorkspace?: () => void,
     private readonly pluginRuntime?: PluginRuntime
   ) {
     this.backdropEl = document.createElement('div');
@@ -124,6 +125,7 @@ export class CommandPalette {
       else if (def.id === 'theme.cycle') action = () => this.appearance.cycleTheme();
       else if (def.id === 'settings.toggle') action = () => this.onOpenSettings();
       else if (def.id === 'betik.toggle') action = () => this.onOpenBetik();
+      else if (def.id === 'workspace.manage') action = () => this.onOpenWorkspace?.();
       else if (def.id === 'ai.prompt') action = () => this.onOpenBilge?.();
 
       items.push({

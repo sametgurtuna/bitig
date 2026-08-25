@@ -13,6 +13,7 @@ import { ConfirmModal } from './confirmModal';
 import { StatusBar } from './statusBar';
 import { SessionManager } from './sessionManager';
 import { PluginRuntime } from './pluginRuntime';
+import { OtagModal } from './otagModal';
 
 /**
  * Uygulama girisi: title bar davranisini baglar, gorunum (tema/opaklik/
@@ -67,6 +68,7 @@ async function bootstrap(): Promise<void> {
   const settingsPanel = new SettingsPanel(settingsPanelEl, terminalShellEl, settingsBtn, appearance, keybindings);
   const betikModal = new BetikModal(appEl, tabStore);
   const historyModal = new HistoryModal(appEl, tabStore);
+  const otagModal = new OtagModal(appEl, tabStore);
   bilgeModalInstance = new BilgeModal(appEl, tabStore);
 
   const commandPalette = new CommandPalette(
@@ -78,6 +80,7 @@ async function bootstrap(): Promise<void> {
     () => betikModal.open(),
     () => historyModal.open(),
     () => bilgeModalInstance.open(),
+    () => otagModal.open(),
     pluginRuntime
   );
 
@@ -85,26 +88,36 @@ async function bootstrap(): Promise<void> {
   keybindings.registerAction('palette.toggle', () => commandPalette.toggle());
   keybindings.registerAction('betik.toggle', () => betikModal.toggle());
   keybindings.registerAction('history.search', () => historyModal.toggle());
+  keybindings.registerAction('workspace.manage', () => otagModal.toggle());
   keybindings.registerAction('ai.prompt', () => bilgeModalInstance.toggle());
 
   // Ilk sekme acilmadan once aktif tema/opaklik/arkaplan uygulanmis olsun;
   // TabStore.createTab() zaten guncel temayla (currentTerminalTheme) acar.
   await appearance.init(tabStore);
 
-  // Oturum Kurtarma (Session Restore) kontrolu
-  const currentSettings = appearance.getState()?.settings;
+  // CLI veya Explorer'dan gelen CWD argumanini URL query'den oku
+  const urlParams = new URLSearchParams(window.location.search);
+  const cliCwd = urlParams.get('cwd');
+
   let restored = false;
-  if (currentSettings?.terminal.restoreSession) {
-    const savedSession = sessionManager.loadSession();
-    if (savedSession && savedSession.tabs.length > 0) {
-      for (const tabInfo of savedSession.tabs) {
-        await tabStore.createTab(tabInfo.profileId, tabInfo.cwd, tabInfo.title);
+  if (cliCwd) {
+    await tabStore.createTab(undefined, cliCwd);
+    restored = true;
+  } else {
+    // Oturum Kurtarma (Session Restore) kontrolu
+    const currentSettings = appearance.getState()?.settings;
+    if (currentSettings?.terminal.restoreSession) {
+      const savedSession = sessionManager.loadSession();
+      if (savedSession && savedSession.tabs.length > 0) {
+        for (const tabInfo of savedSession.tabs) {
+          await tabStore.createTabFromSaved(tabInfo);
+        }
+        if (savedSession.activeTabIndex >= 0 && savedSession.activeTabIndex < tabStore.getTabsInfo().length) {
+          const tabsInfo = tabStore.getTabsInfo();
+          tabStore.switchToTab(tabsInfo[savedSession.activeTabIndex].id);
+        }
+        restored = true;
       }
-      if (savedSession.activeTabIndex >= 0 && savedSession.activeTabIndex < tabStore.getTabsInfo().length) {
-        const tabsInfo = tabStore.getTabsInfo();
-        tabStore.switchToTab(tabsInfo[savedSession.activeTabIndex].id);
-      }
-      restored = true;
     }
   }
 

@@ -1,4 +1,5 @@
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import fs from 'node:fs';
 import { app, BrowserWindow, globalShortcut, shell } from 'electron';
 import { PtyManager } from './pty/ptyManager';
 import { registerPtyHandlers } from './ipc/ptyHandlers';
@@ -14,25 +15,52 @@ import { registerQuakeHandlers, unregisterQuakeHandlers } from './ipc/quakeHandl
 import { registerAiHandlers } from './ipc/aiHandlers';
 import { PluginManager } from './plugins/pluginManager';
 import { registerPluginHandlers } from './ipc/pluginHandlers';
+import { WorkspaceStore } from './workspace/workspaceStore';
+import { registerWorkspaceHandlers } from './ipc/workspaceHandlers';
+import { UpdaterManager } from './updater/updaterManager';
+import { registerUpdaterHandlers } from './ipc/updaterHandlers';
 import { ThemeStore } from './theme/themeStore';
 import { SettingsStore } from './settings/settingsStore';
 import { SnippetStore } from './snippets/snippetStore';
 import { HistoryStore } from './history/historyStore';
+import { attachDemoRecorder } from './recorder';
 
 // app.getPath('userData') varsayilan olarak package.json > name'e gore
 // hesaplanir; bunu acikca 'Bitig' yapiyoruz ki CLAUDE.md'de belgelenen
 // %APPDATA%/Bitig/ konumu (buyuk B ile) tam olarak eslessin.
 app.setName('Bitig');
 
-const gotTheLock = app.requestSingleInstanceLock();
+function parseTargetDirectory(argv: string[], workingDir?: string): string | undefined {
+  for (let i = 1; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg.startsWith('--') || arg.startsWith('-')) continue;
+    if (arg === '.') return workingDir || process.cwd();
+
+    try {
+      const fullPath = workingDir ? resolve(workingDir, arg) : resolve(arg);
+      if (fs.existsSync(fullPath)) {
+        const stat = fs.statSync(fullPath);
+        return stat.isDirectory() ? fullPath : resolve(fullPath, '..');
+      }
+    } catch {
+      // gecersiz yol
+    }
+  }
+  return undefined;
+}
+
+const gotTheLock = process.env.BITIG_RECORD_REAL === '1' || app.requestSingleInstanceLock();
 if (!gotTheLock) {
   app.quit();
 } else {
   // Bitig'i ikinci kez calistirmak mevcut pencereyi one getirmez; Windows
   // Terminal'de oldugu gibi YENI ve bagimsiz bir pencere acar. Tek proses
   // kaldigimiz icin settings.json/history.json'in tek yazicisi olur.
-  app.on('second-instance', () => {
-    if (app.isReady()) createMainWindow();
+  app.on('second-instance', (_event, argv, workingDirectory) => {
+    if (app.isReady()) {
+      const targetCwd = parseTargetDirectory(argv, workingDirectory);
+      createMainWindow(targetCwd);
+    }
   });
 }
 
@@ -42,6 +70,8 @@ const settingsStore = new SettingsStore();
 const snippetStore = new SnippetStore();
 const historyStore = new HistoryStore();
 const pluginManager = new PluginManager();
+const workspaceStore = new WorkspaceStore();
+const updaterManager = new UpdaterManager();
 
 const iconPath = join(__dirname, '../../assets/icon.png');
 
@@ -60,7 +90,7 @@ function quitIfNoMainWindows(): void {
   app.quit();
 }
 
-function createMainWindow(): void {
+function createMainWindow(targetCwd?: string): void {
   const mainWindow = new BrowserWindow({
     width: 1100,
     height: 700,
@@ -102,6 +132,7 @@ function createMainWindow(): void {
   });
 
   attachWindowEvents(mainWindow);
+  attachDemoRecorder(mainWindow);
   void pluginManager.init(mainWindow.webContents);
 
   mainWindow.webContents.on('did-finish-load', () => {
@@ -109,10 +140,14 @@ function createMainWindow(): void {
   });
 
   const isDev = !app.isPackaged;
+  const queryParams = targetCwd ? { cwd: targetCwd } : undefined;
+
   if (isDev && process.env['ELECTRON_RENDERER_URL']) {
-    void mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL']);
+    const url = new URL(process.env['ELECTRON_RENDERER_URL']);
+    if (targetCwd) url.searchParams.set('cwd', targetCwd);
+    void mainWindow.loadURL(url.toString());
   } else {
-    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'));
+    void mainWindow.loadFile(join(__dirname, '../renderer/index.html'), { query: queryParams });
   }
 }
 
@@ -132,6 +167,7 @@ void app.whenReady().then(async () => {
   themeStore.load();
   snippetStore.load();
   historyStore.load();
+  workspaceStore.load();
 
   // Pencereye bagli olmayan handler'lar; ipcMain.handle ayni kanal icin
   // ikinci kez cagrilinca hata verdigi icin pencere olusturmanin degil
@@ -147,8 +183,11 @@ void app.whenReady().then(async () => {
   registerCompletionHandlers();
   registerAiHandlers(settingsStore);
   registerPluginHandlers(pluginManager);
+  registerWorkspaceHandlers(workspaceStore);
+  registerUpdaterHandlers(updaterManager);
 
-  createMainWindow();
+  const initialCwd = parseTargetDirectory(process.argv);
+  createMainWindow(initialCwd);
   setupQuakeHud(settingsStore);
 
   app.on('activate', () => {
