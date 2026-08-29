@@ -25,16 +25,8 @@ asarUnpack:
 
 win:
   icon: assets/icon.ico
-  # "Uygulamalar ve Ozellikler" ile kurulum sihirbazindaki yayinci adi.
-  # Kod imzalama sertifikasi CSC_LINK/CSC_KEY_PASSWORD ortam degiskenleriyle
-  # verilir (bkz. scripts/make-cert.ps1 ve README > Building & Signing);
-  # sertifika yoksa build imzasiz tamamlanir.
   legalTrademarks: Bitig
-  # Sertifika (CSC_LINK) verilmezse build imzasiz tamamlanir.
   forceCodeSigning: false
-  # electron-builder 26'da publisherName kok "win" altindan signtoolOptions'a tasindi.
-  signtoolOptions:
-    publisherName: Samet Gurtuna
   target:
     - target: nsis
       arch:

@@ -632,7 +632,11 @@ export class SettingsPanel {
         progressWrap.classList.remove('hidden');
         progressBar.style.width = `${status.progress.percent}%`;
         titleText.textContent = `Downloading Update: ${Math.round(status.progress.percent)}%`;
-        descText.textContent = `${Math.round(status.progress.transferred / 1024 / 1024)} MB / ${Math.round(status.progress.total / 1024 / 1024)} MB downloaded.`;
+        const mbTransferred = (status.progress.transferred / (1024 * 1024)).toFixed(1);
+        const mbTotal = (status.progress.total / (1024 * 1024)).toFixed(1);
+        descText.textContent = `${mbTransferred} MB / ${mbTotal} MB downloaded.`;
+        checkBtn.disabled = true;
+        checkBtn.innerHTML = `<span class="about-btn-icon">${icon('sparkle')}</span> Downloading...`;
       } else if (status.status === 'downloaded') {
         progressWrap.classList.add('hidden');
         titleText.textContent = 'Update Ready to Install!';
@@ -640,6 +644,16 @@ export class SettingsPanel {
         checkBtn.disabled = false;
         checkBtn.innerHTML = `<span class="about-btn-icon">${icon('sparkle')}</span> Restart & Apply`;
         checkBtn.onclick = () => window.bitig.updater.install();
+      } else if (status.status === 'error') {
+        progressWrap.classList.add('hidden');
+        titleText.textContent = 'Update Error';
+        descText.textContent = status.error || 'Failed to download update package.';
+        checkBtn.disabled = false;
+        checkBtn.innerHTML = `<span class="about-btn-icon">${icon('refresh')}</span> Try Again`;
+        checkBtn.onclick = async () => {
+          checkBtn.disabled = true;
+          await window.bitig.updater.check();
+        };
       }
     });
 
