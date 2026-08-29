@@ -12,11 +12,26 @@
 
 | Version | Date | Headline |
 |---|---|---|
+| [**1.1.3**](#113---2026-08-29) | 2026-08-29 | Otag modal SVG icon fix, grid stabilization, and auto-updater publisher fix |
 | [**1.1.2**](#112---2026-08-29) | 2026-08-29 | Draggable split panes, settings live search, Otag modal UI fix, and Trie engine |
 | [**1.1.1**](#111---2026-08-25) | 2026-08-25 | UI overhaul for Otağ Workspaces & About Hub with full English localization |
 | [**1.1.0**](#110---2026-08-25) | 2026-08-25 | Otağ Workspaces & Tree Sessions, WebGL GPU acceleration, Explorer Context Menu, Auto-updater |
 | [1.0.4](#104---2026-08-21) | 2026-08-21 | Intelligent multi-level path completion & Tab-Tab directory traversal |
 | [1.0.3](#103---2026-08-20) | 2026-08-20 | Full English localization, modern animated toggle switches, deduplication |
+
+---
+
+## [1.1.3] - 2026-08-29
+
+### Fixed & Improved
+
+- **Otag Workspace Modal SVG & Layout Fix (`src/renderer/src/otagModal.ts`, `src/renderer/src/style.css`):**
+  - Resolved SVG expansion bug where the plus icon inflated to modal dimensions; strictly locked icon dimensions (`14px`) across all modal buttons and badges.
+  - Converted the save floating card into a true 3-column CSS Grid (`1.4fr 1.1fr auto`), preventing input shrinking and placeholder text truncation.
+  - Fixed button flex shrinking and wrapped button label texts cleanly in dedicated span containers.
+- **Auto-Updater Unsigned Release Fix (`electron-builder.yml`, `src/renderer/src/settingsPanel.ts`):**
+  - Removed `signtoolOptions.publisherName` requirement to prevent Windows Authenticode signature validation errors on unsigned builds.
+  - Added comprehensive `error` state handling in settings updater UI so users get actionable feedback if network or download issues occur.
 
 ---
 

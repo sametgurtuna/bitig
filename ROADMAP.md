@@ -2,7 +2,7 @@
 
 # Bitig Roadmap
 
-<sub>Every milestone through <b>1.1.2</b> is shipped. This document is the design record behind them, and the plan for what comes next.</sub>
+<sub>Every milestone through <b>1.1.3</b> is shipped. This document is the design record behind them, and the plan for what comes next.</sub>
 
 <sub><a href="README.md">README</a> · <a href="FEATURES.md">Features</a> · <a href="CHANGELOG.md">Changelog</a></sub>
 
@@ -18,7 +18,7 @@ decisions are made and revisited once real usage exposes wrong assumptions.
 
 **Status legend:** `[ ]` not started · `[~]` in progress · `[x]` done.
 
-**Current state:** version 1.1.2 is released. Milestones 1 through 23 are
+**Current state:** version 1.1.3 is released. Milestones 1 through 24 are
 complete and shipped as an NSIS installer and a portable executable for
 Windows 11 x64. Work beyond this point is tracked under
 [Post-1.0 Direction](#post-10-direction).
@@ -1234,6 +1234,24 @@ mute until the line is genuinely reset (`Enter`, `Ctrl+C`, `Ctrl+U`, `Ctrl+L`,
 - [x] Implement instant search input and multi-group filter in `settingsPanel.ts`.
 - [x] Fix icons, buttons, and layout styles in `otagModal.ts` and `style.css`.
 - [x] Bump version to `1.1.2` across `package.json`, status bar, and documentation.
+
+---
+
+## Milestone 24 - Otag Modal SVG Fix, Grid Stabilization & Auto-Updater Polish (`1.1.3`, done)
+
+**Goal:** Permanently resolve SVG icon inflation bugs in Otag Workspace modal, lock 3-column CSS Grid layout for save cards, and eliminate Authenticode signature barriers for auto-updates.
+
+### Technical approach
+
+1. **Otag SVG & Layout Locking (`otagModal.ts`, `style.css`):** Strictly bound all `.bitig-icon` instances to fixed 14px boxes, structured save card as 3-column CSS Grid (`1.4fr 1.1fr auto`), and prevented input/placeholder truncation.
+2. **Auto-Updater Polish (`electron-builder.yml`, `settingsPanel.ts`):** Removed `publisherName` requirement to permit unsigned GitHub Release updates, and added comprehensive `error` state handling with retry actions.
+
+### Sub-tasks
+
+- [x] Enforce explicit icon dimensions and span wrappers in `otagModal.ts`.
+- [x] Update CSS rules for `.otag-save-grid`, `.otag-input-wrap`, and `.otag-save-btn`.
+- [x] Remove `signtoolOptions` in `electron-builder.yml`.
+- [x] Verify build and package `1.1.3` installers.
 
 ---
 

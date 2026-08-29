@@ -3401,23 +3401,29 @@ body.quake-mode #titlebar {
 }
 
 .otag-save-grid {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1.4fr 1.1fr auto;
   gap: 10px;
   align-items: center;
+  width: 100%;
 }
 
 .otag-name-wrap {
-  flex: 1.2;
+  width: 100%;
+  min-width: 0;
 }
 
 .otag-desc-wrap {
-  flex: 1;
+  width: 100%;
+  min-width: 0;
 }
 
 .otag-input-wrap {
   position: relative;
   display: flex;
   align-items: center;
+  width: 100%;
+  min-width: 0;
 }
 
 .otag-input-icon {
@@ -3426,16 +3432,24 @@ body.quake-mode #titlebar {
   color: #64748b;
   pointer-events: none;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .otag-input-icon .bitig-icon {
-  width: 14px;
-  height: 14px;
+  width: 14px !important;
+  height: 14px !important;
+  min-width: 14px !important;
+  min-height: 14px !important;
+  max-width: 14px !important;
+  max-height: 14px !important;
+  flex-shrink: 0 !important;
 }
 
 .otag-input {
   width: 100%;
-  padding: 8px 12px 8px 32px;
+  height: 36px;
+  padding: 0 12px 0 32px;
   background: rgba(0, 0, 0, 0.45);
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 8px;
@@ -3457,7 +3471,8 @@ body.quake-mode #titlebar {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 8px 16px;
+  height: 36px;
+  padding: 0 16px;
   background: var(--bitig-accent, #38bdf8);
   color: #0f172a;
   border: none;
@@ -3468,12 +3483,45 @@ body.quake-mode #titlebar {
   box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
   transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .otag-save-btn:hover {
   background: #7dd3fc;
   box-shadow: 0 0 16px rgba(56, 189, 248, 0.5);
   transform: translateY(-1px);
+}
+
+.otag-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.otag-save-btn .bitig-icon,
+.otag-btn-launch .bitig-icon,
+.otag-btn-delete .bitig-icon,
+.otag-icon-badge .bitig-icon,
+.otag-search-icon .bitig-icon {
+  width: 14px !important;
+  height: 14px !important;
+  min-width: 14px !important;
+  min-height: 14px !important;
+  max-width: 14px !important;
+  max-height: 14px !important;
+  flex-shrink: 0 !important;
+  display: inline-block !important;
+  vertical-align: middle !important;
+}
+
+.otag-icon-badge .bitig-icon {
+  width: 18px !important;
+  height: 18px !important;
+  min-width: 18px !important;
+  min-height: 18px !important;
+  max-width: 18px !important;
+  max-height: 18px !important;
 }
 
 /* Otağ Search Section */

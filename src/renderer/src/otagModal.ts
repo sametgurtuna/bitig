@@ -39,12 +39,12 @@ export class OtagModal {
     header.innerHTML = `
       <div class="otag-title-wrap">
         <div class="otag-icon-badge">
-          ${icon('splitH')}
+          ${icon('splitH', 18)}
         </div>
         <div class="otag-title-col">
           <div class="otag-title-row">
             <span class="otag-title">Otağ · Workspaces</span>
-            <span class="otag-version-badge">v1.1.2</span>
+            <span class="otag-version-badge">v1.1.3</span>
           </div>
           <span class="otag-subtitle">Save, restore, and organize multi-tab & split-pane developer layouts</span>
         </div>
@@ -52,7 +52,7 @@ export class OtagModal {
       <div class="otag-header-actions">
         <span class="otag-kbd-hint">ESC</span>
         <button type="button" class="otag-close-btn" title="Close (Esc)">
-          ${icon('x')}
+          ${icon('x', 14)}
         </button>
       </div>
     `;
@@ -69,15 +69,16 @@ export class OtagModal {
       </div>
       <div class="otag-save-grid">
         <div class="otag-input-wrap otag-name-wrap">
-          <span class="otag-input-icon">${icon('terminal')}</span>
+          <span class="otag-input-icon">${icon('terminal', 13)}</span>
           <input type="text" class="otag-input otag-name-input" placeholder="Workspace name (e.g. Backend API, Fullstack Dev, Docker Cluster)" spellcheck="false" />
         </div>
         <div class="otag-input-wrap otag-desc-wrap">
-          <span class="otag-input-icon">${icon('pencil')}</span>
+          <span class="otag-input-icon">${icon('pencil', 13)}</span>
           <input type="text" class="otag-input otag-desc-input" placeholder="Description or tags (optional)" spellcheck="false" />
         </div>
         <button type="button" class="otag-save-btn">
-          ${icon('plus')} Save Workspace
+          <span class="otag-btn-icon">${icon('plus', 13)}</span>
+          <span class="otag-btn-text">Save Workspace</span>
         </button>
       </div>
     `;
@@ -291,10 +292,10 @@ export class OtagModal {
             </div>
             <div class="otag-card-badges">
               <span class="otag-badge otag-badge-tabs" title="Number of tabs">
-                ${icon('terminal')} ${tabCount} Tab${tabCount !== 1 ? 's' : ''}
+                ${icon('terminal', 12)} ${tabCount} Tab${tabCount !== 1 ? 's' : ''}
               </span>
               <span class="otag-badge otag-badge-panes" title="Number of split panes">
-                ${icon('splitH')} ${totalPanes} Pane${totalPanes !== 1 ? 's' : ''}
+                ${icon('splitH', 12)} ${totalPanes} Pane${totalPanes !== 1 ? 's' : ''}
               </span>
             </div>
           </div>
@@ -302,10 +303,10 @@ export class OtagModal {
         </div>
         <div class="otag-card-actions">
           <button type="button" class="otag-btn-launch" title="Launch this Workspace (Enter)">
-            <span class="otag-btn-icon">${icon('sparkle')}</span> Launch
+            <span class="otag-btn-icon">${icon('sparkle', 12)}</span> Launch
           </button>
           <button type="button" class="otag-btn-delete" title="Delete Workspace">
-            ${icon('x')}
+            ${icon('x', 12)}
           </button>
         </div>
       `;

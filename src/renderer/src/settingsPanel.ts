@@ -555,7 +555,7 @@ export class SettingsPanel {
             <h3 class="about-app-title">Bitig Terminal</h3>
             <span class="about-version-tag">
               <span class="about-version-dot"></span>
-              v1.1.2 Stable
+              v1.1.3 Stable
             </span>
           </div>
           <p class="about-app-tagline">Customizable, GPU-Accelerated Local Windows Terminal Built from Scratch</p>
@@ -612,7 +612,7 @@ export class SettingsPanel {
             await window.bitig.updater.download();
           };
         } else if (res.status === 'not-available') {
-          titleText.textContent = 'Bitig is Up to Date (v1.1.2)';
+          titleText.textContent = 'Bitig is Up to Date (v1.1.3)';
           descText.textContent = 'You are running the latest stable version.';
           checkBtn.innerHTML = `<span class="about-btn-icon">${icon('refresh')}</span> Check Again`;
         } else if (res.status === 'error') {
