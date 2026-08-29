@@ -2,7 +2,7 @@
 
 # Bitig · Features & Differentiators
 
-<sub>Version <b>1.1.3</b> · Workspaces ("Otağ"), WebGL GPU acceleration, Draggable Split Panes, Settings Search</sub>
+<sub>Version <b>1.1.4</b> · Workspaces ("Otağ"), WebGL GPU acceleration, Draggable Split Panes, Settings Search</sub>
 
 <sub><a href="README.md">README</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="ROADMAP.md">Roadmap</a></sub>
 
@@ -34,7 +34,7 @@ Bitig aims to close the gap between the two. Four core principles:
 
 Legend: `+` built in and complete, `~` partial or via plugin, `-` absent.
 
-| Feature | Windows Terminal | Warp | Hyper / Tabby | Bitig 1.1.3 |
+| Feature | Windows Terminal | Warp | Hyper / Tabby | Bitig 1.1.4 |
 |---|:---:|:---:|:---:|:---|
 | ConPTY integration | `+` native | `-` custom engine | `~` node-pty | `+` **ConPTY + xterm.js** |
 | GPU Text Rendering | `+` DirectX | `+` Metal/OpenGL | `-` | `+` **WebGL 2.0 GPU Acceleration** |

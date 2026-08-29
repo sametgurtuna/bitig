@@ -361,7 +361,7 @@ export class TabStore {
 
     const currentTabIds = this.tabs.map((t) => t.id);
     for (const tabId of currentTabIds) {
-      this.closeTab(tabId);
+      this.closeTab(tabId, true);
     }
 
     for (const savedTab of workspace.tabs) {
@@ -370,6 +370,14 @@ export class TabStore {
 
     if (this.tabs.length > 0) {
       this.setActiveTab(this.tabs[0].id);
+      const activeTab = this.getActiveTab();
+      if (activeTab) {
+        const activeLeaf = findLeaf(activeTab.root, activeTab.activeLeafId);
+        if (activeLeaf) {
+          activeLeaf.fitAddon.fit();
+          activeLeaf.terminal.focus();
+        }
+      }
     }
   }
 
@@ -428,11 +436,11 @@ export class TabStore {
     }
 
     for (const tab of otherTabs) {
-      this.closeTab(tab.id);
+      this.closeTab(tab.id, true);
     }
   }
 
-  closeTab(id: string): void {
+  closeTab(id: string, skipQuitIfEmpty = false): void {
     const index = this.tabs.findIndex((tab) => tab.id === id);
     if (index === -1) return;
 
@@ -451,8 +459,10 @@ export class TabStore {
     tab.tabEl.remove();
 
     if (this.tabs.length === 0) {
-      this.sessionManager?.clearSession();
-      window.bitig.windowControls.close();
+      if (!skipQuitIfEmpty) {
+        this.sessionManager?.clearSession();
+        window.bitig.windowControls.close();
+      }
       return;
     }
 

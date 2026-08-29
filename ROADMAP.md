@@ -2,7 +2,7 @@
 
 # Bitig Roadmap
 
-<sub>Every milestone through <b>1.1.3</b> is shipped. This document is the design record behind them, and the plan for what comes next.</sub>
+<sub>Every milestone through <b>1.1.4</b> is shipped. This document is the design record behind them, and the plan for what comes next.</sub>
 
 <sub><a href="README.md">README</a> · <a href="FEATURES.md">Features</a> · <a href="CHANGELOG.md">Changelog</a></sub>
 
@@ -18,7 +18,7 @@ decisions are made and revisited once real usage exposes wrong assumptions.
 
 **Status legend:** `[ ]` not started · `[~]` in progress · `[x]` done.
 
-**Current state:** version 1.1.3 is released. Milestones 1 through 24 are
+**Current state:** version 1.1.4 is released. Milestones 1 through 25 are
 complete and shipped as an NSIS installer and a portable executable for
 Windows 11 x64. Work beyond this point is tracked under
 [Post-1.0 Direction](#post-10-direction).
@@ -1252,6 +1252,24 @@ mute until the line is genuinely reset (`Enter`, `Ctrl+C`, `Ctrl+U`, `Ctrl+L`,
 - [x] Update CSS rules for `.otag-save-grid`, `.otag-input-wrap`, and `.otag-save-btn`.
 - [x] Remove `signtoolOptions` in `electron-builder.yml`.
 - [x] Verify build and package `1.1.3` installers.
+
+---
+
+## Milestone 25 - Workspace Launch Crash Fix & Tab Replacement Protection (`1.1.4`, done)
+
+**Goal:** Fix the issue where launching an Otag workspace preset caused the application to close, and ensure seamless tab replacement with focus restoration.
+
+### Technical approach
+
+1. **Tab Replacement Safety (`tabs.ts`):** Added `skipQuitIfEmpty` boolean flag to `closeTab` so clearing tabs during workspace transition does not trigger `window.bitig.windowControls.close()`.
+2. **Terminal Focus & Refit (`tabs.ts`):** Automatically fit and focus the active terminal leaf once the new workspace tabs are mounted.
+
+### Sub-tasks
+
+- [x] Add `skipQuitIfEmpty` to `closeTab` in `tabs.ts`.
+- [x] Call `this.closeTab(tabId, true)` in `applyWorkspace`.
+- [x] Refit and focus first terminal leaf after workspace launch.
+- [x] Bump version to `1.1.4` across all files and documents.
 
 ---
 

@@ -44,7 +44,7 @@ export class OtagModal {
         <div class="otag-title-col">
           <div class="otag-title-row">
             <span class="otag-title">Otağ · Workspaces</span>
-            <span class="otag-version-badge">v1.1.3</span>
+            <span class="otag-version-badge">v1.1.4</span>
           </div>
           <span class="otag-subtitle">Save, restore, and organize multi-tab & split-pane developer layouts</span>
         </div>
