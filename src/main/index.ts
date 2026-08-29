@@ -30,6 +30,11 @@ import { attachDemoRecorder } from './recorder';
 // %APPDATA%/Bitig/ konumu (buyuk B ile) tam olarak eslessin.
 app.setName('Bitig');
 
+// Chromium Donanim Hizlandirma ve V8 Bytecode Onbellegi
+app.commandLine.appendSwitch('enable-gpu-rasterization');
+app.commandLine.appendSwitch('enable-zero-copy');
+app.commandLine.appendSwitch('v8-cache-options', 'code');
+
 function parseTargetDirectory(argv: string[], workingDir?: string): string | undefined {
   for (let i = 1; i < argv.length; i++) {
     const arg = argv[i];
@@ -84,6 +89,7 @@ const mainWindows = new Set<BrowserWindow>();
  *  hic tetiklenmez ve uygulama arkaplanda hayalet proses olarak kalir. */
 function quitIfNoMainWindows(): void {
   if (mainWindows.size > 0) return;
+  historyStore.flushSync();
   ptyManager.disposeAll();
   unregisterQuakeHandlers();
   globalShortcut.unregisterAll();
@@ -196,11 +202,13 @@ void app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
+  historyStore.flushSync();
   ptyManager.disposeAll();
   app.quit();
 });
 
 app.on('before-quit', () => {
+  historyStore.flushSync();
   ptyManager.disposeAll();
   unregisterQuakeHandlers();
   globalShortcut.unregisterAll();

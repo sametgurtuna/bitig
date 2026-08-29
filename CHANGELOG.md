@@ -12,6 +12,7 @@
 
 | Version | Date | Headline |
 |---|---|---|
+| [**1.1.2**](#112---2026-08-29) | 2026-08-29 | Draggable split panes, settings live search, Otag modal UI fix, and Trie engine |
 | [**1.1.1**](#111---2026-08-25) | 2026-08-25 | UI overhaul for Otağ Workspaces & About Hub with full English localization |
 | [**1.1.0**](#110---2026-08-25) | 2026-08-25 | Otağ Workspaces & Tree Sessions, WebGL GPU acceleration, Explorer Context Menu, Auto-updater |
 | [1.0.4](#104---2026-08-21) | 2026-08-21 | Intelligent multi-level path completion & Tab-Tab directory traversal |
@@ -19,7 +20,18 @@
 
 ---
 
-## [1.1.1] - 2026-08-25
+## [1.1.2] - 2026-08-29
+
+### Added & Improved
+
+- **Draggable Split Pane Resizing (`src/renderer/src/panes.ts`, `src/renderer/src/style.css`):**
+  - Smooth interactive mouse divider between split panes with row/col resize cursors, visual hover glow, and automatic xterm / PTY dimensions refit.
+- **Settings Instant Live Search (`src/renderer/src/settingsPanel.ts`, `src/renderer/src/style.css`):**
+  - Instant live filter in the Settings header allowing real-time searching across all configuration groups (appearance, terminal, shortcuts, AI, etc.) with empty-state feedback.
+- **Otag Workspace Modal Complete UI Fix (`src/renderer/src/otagModal.ts`, `src/renderer/src/style.css`):**
+  - Fixed broken icon references and unstyled buttons, added centered glassmorphic backdrop, enhanced save and launch actions, and stabilized responsive flex layout.
+- **Performance & Architecture Engine:**
+  - Integrated Prefix-Tree (CommandTrie) for O(k) autocomplete lookups, persistent font caching, PTY rAF data batching, and async debounced disk I/O.
 
 ### Changed & Improved
 

@@ -18,7 +18,8 @@ import {
  * alt klasor ve dosya listesini dondurur. Cok kademeli (cd dir/subdir/) tamamlama
  * icin kullanilir.
  *
- * Sonuclar dizin mtime'i ile onbelleklenir; her tus vurusunda diske gereksiz gidilmez.
+ * Sonuclar dizin mtime'i ile onbelleklenir ve tum dosya islemleri asenkron yapilarak
+ * ana surecin bloklanmasi onlenir.
  */
 
 interface CacheEntry {
@@ -35,15 +36,16 @@ const contextCache = new Map<string, CacheEntry>();
 const dirCache = new Map<string, DirCacheEntry>();
 const MAX_ENTRIES = 400;
 
-function safeMtime(target: string): number {
+async function safeMtime(target: string): Promise<number> {
   try {
-    return fs.statSync(target).mtimeMs;
+    const stat = await fs.promises.stat(target);
+    return stat.mtimeMs;
   } catch {
     return 0;
   }
 }
 
-function resolvePathSafely(cwd: string | undefined, targetPath: string): string | null {
+async function resolvePathSafely(cwd: string | undefined, targetPath: string): Promise<string | null> {
   if (!targetPath && !cwd) return null;
   const raw = (targetPath || '').trim();
 
@@ -57,7 +59,7 @@ function resolvePathSafely(cwd: string | undefined, targetPath: string): string 
   }
 
   try {
-    const stat = fs.statSync(resolved);
+    const stat = await fs.promises.stat(resolved);
     if (!stat.isDirectory()) return null;
     return resolved;
   } catch {
@@ -65,10 +67,11 @@ function resolvePathSafely(cwd: string | undefined, targetPath: string): string 
   }
 }
 
-function readScripts(cwd: string): string[] {
+async function readScripts(cwd: string): Promise<string[]> {
   const pkgPath = path.join(cwd, 'package.json');
   try {
-    const parsed = JSON.parse(fs.readFileSync(pkgPath, 'utf-8')) as { scripts?: Record<string, string> };
+    const raw = await fs.promises.readFile(pkgPath, 'utf-8');
+    const parsed = JSON.parse(raw) as { scripts?: Record<string, string> };
     if (!parsed.scripts) return [];
     return Object.keys(parsed.scripts).map((name) => `npm run ${name}`);
   } catch {
@@ -76,10 +79,10 @@ function readScripts(cwd: string): string[] {
   }
 }
 
-function readMakeTargets(cwd: string): string[] {
+async function readMakeTargets(cwd: string): Promise<string[]> {
   const makefile = path.join(cwd, 'Makefile');
   try {
-    const raw = fs.readFileSync(makefile, 'utf-8');
+    const raw = await fs.promises.readFile(makefile, 'utf-8');
     const targets: string[] = [];
     for (const line of raw.split(/\r?\n/)) {
       const match = /^([A-Za-z0-9_.-]+)\s*:(?!=)/.exec(line);
@@ -91,9 +94,9 @@ function readMakeTargets(cwd: string): string[] {
   }
 }
 
-function readEntries(cwd: string): { directories: string[]; files: string[] } {
+async function readEntries(cwd: string): Promise<{ directories: string[]; files: string[] }> {
   try {
-    const entries = fs.readdirSync(cwd, { withFileTypes: true });
+    const entries = await fs.promises.readdir(cwd, { withFileTypes: true });
     const directories: string[] = [];
     const files: string[] = [];
     for (const entry of entries) {
@@ -108,34 +111,44 @@ function readEntries(cwd: string): { directories: string[]; files: string[] } {
   }
 }
 
-function buildContext(cwd: string): CompletionContext {
-  const { directories, files } = readEntries(cwd);
+async function buildContext(cwd: string): Promise<CompletionContext> {
+  const [entries, scripts, makeTargets] = await Promise.all([
+    readEntries(cwd),
+    readScripts(cwd),
+    readMakeTargets(cwd)
+  ]);
+
   return {
     cwd,
-    scripts: readScripts(cwd),
-    makeTargets: readMakeTargets(cwd),
-    directories,
-    files
+    scripts,
+    makeTargets,
+    directories: entries.directories,
+    files: entries.files
   };
 }
 
 export function registerCompletionHandlers(): void {
-  ipcMain.handle(COMPLETION_CHANNELS.context, (_event, cwd: unknown): CompletionContext => {
+  ipcMain.handle(COMPLETION_CHANNELS.context, async (_event, cwd: unknown): Promise<CompletionContext> => {
     if (typeof cwd !== 'string' || cwd.trim() === '') return EMPTY_COMPLETION_CONTEXT;
 
     let resolved: string;
     try {
       resolved = path.resolve(cwd);
-      if (!fs.statSync(resolved).isDirectory()) return EMPTY_COMPLETION_CONTEXT;
+      const stat = await fs.promises.stat(resolved);
+      if (!stat.isDirectory()) return EMPTY_COMPLETION_CONTEXT;
     } catch {
       return EMPTY_COMPLETION_CONTEXT;
     }
 
-    const signature = `${safeMtime(resolved)}:${safeMtime(path.join(resolved, 'package.json'))}`;
+    const [cwdMtime, pkgMtime] = await Promise.all([
+      safeMtime(resolved),
+      safeMtime(path.join(resolved, 'package.json'))
+    ]);
+    const signature = `${cwdMtime}:${pkgMtime}`;
     const cached = contextCache.get(resolved);
     if (cached && cached.signature === signature) return cached.value;
 
-    const value = buildContext(resolved);
+    const value = await buildContext(resolved);
     if (contextCache.size >= MAX_ENTRIES) contextCache.clear();
     contextCache.set(resolved, { signature, value });
     return value;
@@ -143,17 +156,17 @@ export function registerCompletionHandlers(): void {
 
   ipcMain.handle(
     COMPLETION_CHANNELS.dirEntries,
-    (_event, payload: { cwd?: string; targetPath: string }): DirEntriesResult => {
+    async (_event, payload: { cwd?: string; targetPath: string }): Promise<DirEntriesResult> => {
       if (!payload || typeof payload.targetPath !== 'string') return EMPTY_DIR_ENTRIES;
 
-      const resolved = resolvePathSafely(payload.cwd, payload.targetPath);
+      const resolved = await resolvePathSafely(payload.cwd, payload.targetPath);
       if (!resolved) return EMPTY_DIR_ENTRIES;
 
-      const mtime = safeMtime(resolved);
+      const mtime = await safeMtime(resolved);
       const cached = dirCache.get(resolved);
       if (cached && cached.signature === mtime) return cached.value;
 
-      const { directories, files } = readEntries(resolved);
+      const { directories, files } = await readEntries(resolved);
       const value: DirEntriesResult = {
         resolvedDir: resolved,
         directories,

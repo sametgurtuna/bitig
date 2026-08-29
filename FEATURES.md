@@ -2,7 +2,7 @@
 
 # Bitig · Features & Differentiators
 
-<sub>Version <b>1.1.1</b> · Workspaces ("Otağ"), WebGL GPU acceleration, Windows Explorer Context Menu, Auto-updates</sub>
+<sub>Version <b>1.1.2</b> · Workspaces ("Otağ"), WebGL GPU acceleration, Draggable Split Panes, Settings Search</sub>
 
 <sub><a href="README.md">README</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="ROADMAP.md">Roadmap</a></sub>
 
@@ -34,11 +34,13 @@ Bitig aims to close the gap between the two. Four core principles:
 
 Legend: `+` built in and complete, `~` partial or via plugin, `-` absent.
 
-| Feature | Windows Terminal | Warp | Hyper / Tabby | Bitig 1.1.1 |
+| Feature | Windows Terminal | Warp | Hyper / Tabby | Bitig 1.1.2 |
 |---|:---:|:---:|:---:|:---|
 | ConPTY integration | `+` native | `-` custom engine | `~` node-pty | `+` **ConPTY + xterm.js** |
 | GPU Text Rendering | `+` DirectX | `+` Metal/OpenGL | `-` | `+` **WebGL 2.0 GPU Acceleration** |
 | Workspaces & Tree Sessions | `-` | `-` | `~` basic tabs | `+` **Otağ Binary Tree Workspaces (`Ctrl+Shift+O`)** |
+| Interactive Split Resizing | `+` | `-` | `~` | `+` **Draggable dividers with dynamic PTY refit** |
+| Settings Live Search | `+` | `+` | `~` | `+` **Instant full-text settings filtering** |
 | Windows Explorer Integration | `+` | `-` | `~` | `+` **Right-click menu + `bitig .` CLI** |
 | Drag & Drop Path Insertion | `+` | `+` | `~` | `+` **Smart auto-quoting + glow indicators** |
 | Multi-Pane Regex Search | `-` | `-` | `-` | `+` **`Ctrl+F` + `◫ Panes` across all splits** |

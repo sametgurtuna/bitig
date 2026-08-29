@@ -85,6 +85,9 @@ export class TabStore {
   /** Broadcast Input modu aktif mi? Alt+Shift+I ile togglenir. */
   private isBroadcast = false;
   private readonly broadcastBanner: HTMLDivElement;
+  /** PTY cikti akisini requestAnimationFrame ile birlestiren batching kuyrugu */
+  private readonly pendingPtyData = new Map<string, string[]>();
+  private ptyFlushRafId: number | null = null;
 
   constructor(
     private readonly rootEl: HTMLElement,
@@ -111,21 +114,22 @@ export class TabStore {
     document.body.appendChild(this.broadcastBanner);
 
     window.bitig.pty.onData((event) => {
-      const entry = this.leavesByPtyId.get(event.id);
-      entry?.leaf.terminal.write(event.data);
-      this.telemetry.handleTerminalOutput(event.id, event.data);
-      if (entry) {
-        this.portSniffer.processOutput(entry.tab.id, entry.leaf.id, event.data);
-        // Kabuk entegrasyonu OSC 7 yayiyorsa prompt sezgisine hic girmeyiz.
-        if (!this.oscCwdLeaves.has(entry.leaf.id)) {
-          this.cwdTracker.processOutput(entry.leaf.id, event.data);
-        }
+      let queue = this.pendingPtyData.get(event.id);
+      if (!queue) {
+        queue = [];
+        this.pendingPtyData.set(event.id, queue);
+      }
+      queue.push(event.data);
+
+      if (this.ptyFlushRafId === null) {
+        this.ptyFlushRafId = requestAnimationFrame(() => this.flushPendingPtyData());
       }
     });
 
     this.cwdTracker.onCwdChanged((leafId, cwd) => this.handleCwdChange(leafId, cwd, false));
 
     window.bitig.pty.onExit((event) => {
+      this.flushPendingPtyData();
       const entry = this.leavesByPtyId.get(event.id);
       entry?.leaf.terminal.write(`\r\n[process exited, exit code: ${event.exitCode}]\r\n`);
       this.telemetry.finishCommand(event.id, event.exitCode);
@@ -139,6 +143,24 @@ export class TabStore {
     });
 
     this.registerKeybindings();
+  }
+
+  private flushPendingPtyData(): void {
+    this.ptyFlushRafId = null;
+    for (const [leafId, chunks] of this.pendingPtyData.entries()) {
+      if (chunks.length === 0) continue;
+      const combined = chunks.length === 1 ? chunks[0] : chunks.join('');
+      const entry = this.leavesByPtyId.get(leafId);
+      if (entry) {
+        entry.leaf.terminal.write(combined);
+        this.telemetry.handleTerminalOutput(leafId, combined);
+        this.portSniffer.processOutput(entry.tab.id, entry.leaf.id, combined);
+        if (!this.oscCwdLeaves.has(entry.leaf.id)) {
+          this.cwdTracker.processOutput(entry.leaf.id, combined);
+        }
+      }
+    }
+    this.pendingPtyData.clear();
   }
 
   private registerKeybindings(): void {
@@ -418,6 +440,7 @@ export class TabStore {
     this.tabsById.delete(id);
 
     for (const leaf of collectLeaves(tab.root)) {
+      this.pendingPtyData.delete(leaf.id);
       this.leavesByPtyId.delete(leaf.id);
       this.cwdTracker.clearLeaf(leaf.id);
       this.oscCwdLeaves.delete(leaf.id);
@@ -655,6 +678,11 @@ export class TabStore {
   }
 
   disposeAll(): void {
+    if (this.ptyFlushRafId !== null) {
+      cancelAnimationFrame(this.ptyFlushRafId);
+      this.ptyFlushRafId = null;
+    }
+    this.pendingPtyData.clear();
     for (const tab of this.tabs) {
       for (const leaf of collectLeaves(tab.root)) {
         window.bitig.pty.dispose(leaf.id);
@@ -955,6 +983,7 @@ export class TabStore {
     if (!leaf) return;
 
     const newRoot = closeLeafFromTree(tab.root, leafId);
+    this.pendingPtyData.delete(leafId);
     this.leavesByPtyId.delete(leafId);
     this.portSniffer.clearLeaf(leafId);
     this.cwdTracker.clearLeaf(leafId);

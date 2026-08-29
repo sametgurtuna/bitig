@@ -36,37 +36,31 @@ export class PortSniffer {
   private readonly leafBuffers = new Map<string, string>();
   private readonly BUFFER_SIZE = 512;
 
-  // ANSI/VT100 escape sequence'lerini siler (regex'in URL'leri duzgun bulabilmesi icin).
+  // Optimize edilmis tek gecisli ANSI/VT100 escape sequence temizleyici
+  private readonly ansiRegex =
+    // eslint-disable-next-line no-control-regex
+    /\x1b(?:\[[0-9;?]*[A-Za-z]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[PX^_][^\x1b]*\x1b\\|[^[\]])/g;
+
   private stripAnsi(text: string): string {
-    return (
-      text
-        // eslint-disable-next-line no-control-regex
-        // CSI dizileri: ESC [ ... harf
-        .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
-        // OSC dizileri: ESC ] ... ST veya BEL (oh-my-posh, OSC 7 CWD vs.)
-        // eslint-disable-next-line no-control-regex
-        .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
-        // DCS / PM / APC dizileri
-        // eslint-disable-next-line no-control-regex
-        .replace(/\x1b[PX^_][^\x1b]*\x1b\\/g, '')
-        // Tekli ESC + tek karakter (ESC c, ESC = vb.)
-        // eslint-disable-next-line no-control-regex
-        .replace(/\x1b[^[\]]/g, '')
-    );
+    return text.replace(this.ansiRegex, '');
   }
 
   processOutput(tabId: string, leafId: string, text: string): void {
-    let changed = false;
+    // Hizli on-filtreleme (Fast path): metin port/localhost ipucu barindirmiyorsa regex calistirma
+    const prev = this.leafBuffers.get(leafId) ?? '';
+    const combined = (prev + text).slice(-this.BUFFER_SIZE);
+    this.leafBuffers.set(leafId, combined);
 
+    // Hizli kontrol: ":" veya "port" veya "localhost" icermiyorsa regex islemlerini atla
+    if (!combined.includes(':') && !/port|localhost|127\.0/i.test(combined)) {
+      return;
+    }
+
+    let changed = false;
     if (!this.portsByTab.has(tabId)) {
       this.portsByTab.set(tabId, new Map());
     }
     const map = this.portsByTab.get(tabId)!;
-
-    // Tamponu guncelle: onceki son parcayla birlestir, fazlasini at
-    const prev = this.leafBuffers.get(leafId) ?? '';
-    const combined = (prev + text).slice(-this.BUFFER_SIZE);
-    this.leafBuffers.set(leafId, combined);
 
     // ANSI kodlarini temizle, sonra tarama yap
     const clean = this.stripAnsi(combined);

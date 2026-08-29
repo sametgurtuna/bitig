@@ -31,18 +31,25 @@ export function maskSecrets(input: string): string {
 export class HistoryStore {
   private readonly filePath = path.join(app.getPath('userData'), 'history.json');
   private entries: HistoryEntry[] = [];
+  private cachedSorted: HistoryEntry[] | null = null;
+  private persistTimer: NodeJS.Timeout | null = null;
+  private isPersisting = false;
 
   load(): void {
     this.entries = this.readFromDisk();
+    this.cachedSorted = null;
   }
 
   list(): HistoryEntry[] {
+    if (this.cachedSorted) return this.cachedSorted;
+
     // Frecency puanlamasina gore sirala: Yenilik (timestamp) + Kullanilma sikligi (count)
-    return [...this.entries].sort((a, b) => {
+    this.cachedSorted = [...this.entries].sort((a, b) => {
       const scoreA = a.timestamp + a.count * 60_000;
       const scoreB = b.timestamp + b.count * 60_000;
       return scoreB - scoreA;
     });
+    return this.cachedSorted;
   }
 
   add(command: string, cwd?: string, durationMs?: number, exitCode?: number): HistoryEntry[] {
@@ -75,14 +82,30 @@ export class HistoryStore {
       this.entries = this.entries.slice(this.entries.length - MAX_HISTORY_ENTRIES);
     }
 
-    this.persist();
+    this.cachedSorted = null;
+    this.schedulePersist();
     return this.list();
   }
 
   clear(): HistoryEntry[] {
     this.entries = [];
-    this.persist();
+    this.cachedSorted = [];
+    this.schedulePersist(true);
     return [];
+  }
+
+  /** Uygulama kapanirken bekleyen veriyi senkron/guvenli diske yazar */
+  flushSync(): void {
+    if (this.persistTimer) {
+      clearTimeout(this.persistTimer);
+      this.persistTimer = null;
+    }
+    try {
+      fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
+      fs.writeFileSync(this.filePath, JSON.stringify(this.entries, null, 2), 'utf-8');
+    } catch (error) {
+      console.error(`[Bitig] history.json flushSync hatasi: ${String(error)}`);
+    }
   }
 
   private readFromDisk(): HistoryEntry[] {
@@ -102,12 +125,36 @@ export class HistoryStore {
     }
   }
 
-  private persist(): void {
-    try {
-      fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
-      fs.writeFileSync(this.filePath, JSON.stringify(this.entries, null, 2), 'utf-8');
-    } catch (error) {
-      console.error(`[Bitig] history.json kaydedilemedi: ${String(error)}`);
+  private schedulePersist(immediate = false): void {
+    if (this.persistTimer) {
+      clearTimeout(this.persistTimer);
+      this.persistTimer = null;
+    }
+
+    const doPersist = async (): Promise<void> => {
+      if (this.isPersisting) {
+        this.schedulePersist();
+        return;
+      }
+      this.isPersisting = true;
+      try {
+        await fs.promises.mkdir(path.dirname(this.filePath), { recursive: true });
+        const json = JSON.stringify(this.entries, null, 2);
+        await fs.promises.writeFile(this.filePath, json, 'utf-8');
+      } catch (error) {
+        console.error(`[Bitig] history.json asenkron kaydedilemedi: ${String(error)}`);
+      } finally {
+        this.isPersisting = false;
+      }
+    };
+
+    if (immediate) {
+      void doPersist();
+    } else {
+      this.persistTimer = setTimeout(() => {
+        this.persistTimer = null;
+        void doPersist();
+      }, 500);
     }
   }
 }

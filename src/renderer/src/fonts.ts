@@ -135,22 +135,55 @@ export function hasNerdFontGlyphs(family: string): boolean {
   return NERD_FONT_PROBE_CODEPOINTS.every((char) => hasGlyph(ctx, family, char));
 }
 
+const FONT_CACHE_KEY = 'bitig_usable_fonts_cache_v1';
+let memoryCachedFonts: FontInfo[] | null = null;
+
 /**
  * Sistemdeki fontlari alir, terminalde kullanilabilir olanlara (monospace)
  * indirger ve her biri icin Nerd Font ikon destegini olcer.
- * `alwaysInclude`, o an secili olan fontun (artik kurulu degilse ya da
- * monospace algilanmadiysa bile) listeden dusup secimin gorunmez
- * olmasini engeller.
+ * Sonuclari localStorage'da onbellekleyerek Ayarlar paneli acilisini 0ms yapar.
  */
 export async function loadUsableFonts(alwaysInclude?: string): Promise<FontInfo[]> {
+  // 1. Bellekici onbellek
+  if (memoryCachedFonts && memoryCachedFonts.length > 0) {
+    return ensureAlwaysInclude(memoryCachedFonts, alwaysInclude);
+  }
+
+  // 2. localStorage onbellek
+  try {
+    const raw = localStorage.getItem(FONT_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as FontInfo[];
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        memoryCachedFonts = parsed;
+        return ensureAlwaysInclude(parsed, alwaysInclude);
+      }
+    }
+  } catch {
+    // localStorage hatasi varsa olcume devam et
+  }
+
+  // 3. Ilk olcum
   const families = await window.bitig.fonts.list();
   const ctx = getProbeContext();
   if (!ctx) return [];
 
   const usable = families.filter((family) => isMonospace(ctx, family));
-  if (alwaysInclude && !usable.includes(alwaysInclude)) {
-    usable.unshift(alwaysInclude);
-  }
+  const results: FontInfo[] = usable.map((family) => ({
+    family,
+    hasNerdGlyphs: hasNerdFontGlyphs(family)
+  }));
 
-  return usable.map((family) => ({ family, hasNerdGlyphs: hasNerdFontGlyphs(family) }));
+  memoryCachedFonts = results;
+  try {
+    localStorage.setItem(FONT_CACHE_KEY, JSON.stringify(results));
+  } catch {}
+
+  return ensureAlwaysInclude(results, alwaysInclude);
+}
+
+function ensureAlwaysInclude(list: FontInfo[], alwaysInclude?: string): FontInfo[] {
+  if (!alwaysInclude) return list;
+  if (list.some((f) => f.family === alwaysInclude)) return list;
+  return [{ family: alwaysInclude, hasNerdGlyphs: false }, ...list];
 }

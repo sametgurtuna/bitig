@@ -1,6 +1,7 @@
 import type { PaneLeaf, InlineSuggestionHost } from './panes';
 import type { CompletionContext, DirEntriesResult } from '../../shared/completionTypes';
 import type { HistoryEntry } from '../../shared/historyTypes';
+import { CommandTrie } from './trie';
 
 /**
  * Akilli komut ve dosya/dizin tamamlama (inline ghost text).
@@ -164,8 +165,23 @@ export class InlineSuggestions implements InlineSuggestionHost {
   private readonly pendingFetches = new Set<string>();
 
   private readonly disposers: Array<() => void> = [];
+  private cachedMetrics: {
+    cellWidth: number;
+    cellHeight: number;
+    offsetX: number;
+    offsetY: number;
+    rowsWidth: number;
+  } | null = null;
 
-  constructor(private readonly options: InlineSuggestionsOptions) {}
+  /** Hizli O(k) onek arama agaclari */
+  private readonly historyTrie = new CommandTrie();
+  private readonly staticTrie = new CommandTrie();
+
+  constructor(private readonly options: InlineSuggestionsOptions) {
+    for (const cmd of BUILTIN_COMMANDS) {
+      this.staticTrie.insert(cmd, 120);
+    }
+  }
 
   attach(leaf: PaneLeaf): void {
     this.leaf = leaf;
@@ -176,13 +192,26 @@ export class InlineSuggestions implements InlineSuggestionHost {
     leaf.container.appendChild(ghost);
     this.ghostEl = ghost;
 
-    const renderDisposable = leaf.terminal.onRender(() => this.position());
-    const cursorDisposable = leaf.terminal.onCursorMove(() => this.position());
-    const scrollDisposable = leaf.terminal.onScroll(() => this.position());
+    // Yalnizca aktif bir oneri varken position() cagirarak yuksek stdout akisinda layout thrashing onlenir
+    const renderDisposable = leaf.terminal.onRender(() => {
+      if (this.suggestion) this.position();
+    });
+    const cursorDisposable = leaf.terminal.onCursorMove(() => {
+      if (this.suggestion) this.position();
+    });
+    const scrollDisposable = leaf.terminal.onScroll(() => {
+      if (this.suggestion) this.position();
+    });
+    const resizeDisposable = leaf.terminal.onResize(() => {
+      this.cachedMetrics = null;
+      if (this.suggestion) this.position();
+    });
+
     this.disposers.push(
       () => renderDisposable.dispose(),
       () => cursorDisposable.dispose(),
-      () => scrollDisposable.dispose()
+      () => scrollDisposable.dispose(),
+      () => resizeDisposable.dispose()
     );
 
     void this.refreshHistory();
@@ -380,16 +409,10 @@ export class InlineSuggestions implements InlineSuggestionHost {
       this.addPathCompletions(pathToken, cwd, add);
     }
 
-    // 2. Komut gecmisi - frecency (siklik + tazelik + ayni dizin) ile puanlanir.
-    const now = Date.now();
-    for (const entry of this.history) {
-      const ageHours = Math.max(0, now - entry.timestamp) / 3_600_000;
-      const recency = ageHours < 1 ? 140 : ageHours < 24 ? 100 : ageHours < 24 * 7 ? 55 : 15;
-      const frequency = Math.min(80, Math.log2(entry.count + 1) * 24);
-      const sameCwd = cwd && entry.cwd && samePath(entry.cwd, cwd) ? 90 : 0;
-      // Hata ile biten komutlari one cikarmanin anlami yok.
-      const failed = entry.exitCode ? -70 : 0;
-      add(entry.command, 500 + recency + frequency + sameCwd + failed);
+    // 2. Komut gecmisi - Trie uzerinden O(k) anlik onek aramasi
+    const historyCandidates = this.historyTrie.findPrefix(line, 15);
+    for (const candidate of historyCandidates) {
+      add(candidate.text, candidate.weight);
     }
 
     // Bu oturumda calistirilanlar her zaman cok tazedir.
@@ -410,8 +433,11 @@ export class InlineSuggestions implements InlineSuggestionHost {
       for (const target of this.context.makeTargets) add(target, 900);
     }
 
-    // 4. Yerlesik sozluk
-    for (const command of BUILTIN_COMMANDS) add(command, 120);
+    // 4. Yerlesik sozluk - Trie uzerinden O(k) onek aramasi
+    const staticCandidates = this.staticTrie.findPrefix(line, 5);
+    for (const candidate of staticCandidates) {
+      add(candidate.text, candidate.weight);
+    }
 
     let bestText: string | null = null;
     let bestScore = -Infinity;
@@ -594,8 +620,24 @@ export class InlineSuggestions implements InlineSuggestionHost {
   private async refreshHistory(): Promise<void> {
     try {
       this.history = await window.bitig.history.list();
+      this.rebuildHistoryTrie();
     } catch {
       // gecmis okunamadiysa oturum gecmisi + yerlesik sozlukle devam
+    }
+  }
+
+  private rebuildHistoryTrie(): void {
+    this.historyTrie.clear();
+    const now = Date.now();
+    const cwd = this.options.getCwd();
+    for (const entry of this.history) {
+      const ageHours = Math.max(0, now - entry.timestamp) / 3_600_000;
+      const recency = ageHours < 1 ? 140 : ageHours < 24 ? 100 : ageHours < 24 * 7 ? 55 : 15;
+      const frequency = Math.min(80, Math.log2(entry.count + 1) * 24);
+      const sameCwd = cwd && entry.cwd && samePath(entry.cwd, cwd) ? 90 : 0;
+      const failed = entry.exitCode ? -70 : 0;
+      const weight = 500 + recency + frequency + sameCwd + failed;
+      this.historyTrie.insert(entry.command, weight);
     }
   }
 
@@ -639,23 +681,48 @@ export class InlineSuggestions implements InlineSuggestionHost {
     this.position();
   }
 
+  private getMetrics(): {
+    cellWidth: number;
+    cellHeight: number;
+    offsetX: number;
+    offsetY: number;
+    rowsWidth: number;
+  } | null {
+    if (this.cachedMetrics) return this.cachedMetrics;
+    const leaf = this.leaf;
+    if (!leaf) return null;
+
+    const rowsEl = leaf.terminal.element?.querySelector('.xterm-rows') as HTMLElement | null;
+    if (!rowsEl || rowsEl.clientWidth === 0) return null;
+
+    const rowsRect = rowsEl.getBoundingClientRect();
+    const containerRect = leaf.container.getBoundingClientRect();
+
+    this.cachedMetrics = {
+      cellWidth: rowsEl.clientWidth / leaf.terminal.cols,
+      cellHeight: rowsEl.clientHeight / leaf.terminal.rows,
+      offsetX: rowsRect.left - containerRect.left,
+      offsetY: rowsRect.top - containerRect.top,
+      rowsWidth: rowsEl.clientWidth
+    };
+    return this.cachedMetrics;
+  }
+
   /**
-   * Hayalet metni imlecin hemen sagina konumlandirir. Hucre olcusu DOM'dan
-   * olculur - xterm'in private `_core` API'sine bagimli kalmamak icin.
+   * Hayalet metni imlecin hemen sagina konumlandirir.
+   * Hucre olculeri onbellekten okunur; gereksiz DOM layout reflow'lari onlenir.
    */
   private position(): void {
     const leaf = this.leaf;
     const ghost = this.ghostEl;
     if (!leaf || !ghost || !this.suggestion) return;
 
-    const rowsEl = leaf.terminal.element?.querySelector('.xterm-rows') as HTMLElement | null;
-    if (!rowsEl || rowsEl.clientWidth === 0) {
+    const metrics = this.getMetrics();
+    if (!metrics) {
       ghost.style.display = 'none';
       return;
     }
 
-    const cellWidth = rowsEl.clientWidth / leaf.terminal.cols;
-    const cellHeight = rowsEl.clientHeight / leaf.terminal.rows;
     const buffer = leaf.terminal.buffer.active;
     const viewportRow = buffer.cursorY;
 
@@ -664,10 +731,7 @@ export class InlineSuggestions implements InlineSuggestionHost {
       return;
     }
 
-    const rowsRect = rowsEl.getBoundingClientRect();
-    const containerRect = leaf.container.getBoundingClientRect();
-    const offsetX = rowsRect.left - containerRect.left;
-    const offsetY = rowsRect.top - containerRect.top;
+    const { cellWidth, cellHeight, offsetX, offsetY, rowsWidth } = metrics;
 
     ghost.style.display = 'block';
     ghost.style.left = `${offsetX + buffer.cursorX * cellWidth}px`;
@@ -676,17 +740,7 @@ export class InlineSuggestions implements InlineSuggestionHost {
     ghost.style.lineHeight = `${cellHeight}px`;
     ghost.style.fontFamily = leaf.terminal.options.fontFamily ?? 'monospace';
     ghost.style.fontSize = `${leaf.terminal.options.fontSize ?? 14}px`;
-    ghost.style.maxWidth = `${Math.max(0, rowsEl.clientWidth - buffer.cursorX * cellWidth)}px`;
-
-    // Hayalet metnin dogal harf genisligi terminalin hucre genisligiyle birebir
-    // ayni degil (font yedegi, alt piksel yuvarlama). Farki letter-spacing ile
-    // kapatmazsak oneri terminal izgarasindan kayar ve yazilan metnin uzerine
-    // biner.
-    ghost.style.letterSpacing = '0px';
-    const naturalAdvance = ghost.getBoundingClientRect().width / this.suggestion.length;
-    if (naturalAdvance > 0) {
-      ghost.style.letterSpacing = `${cellWidth - naturalAdvance}px`;
-    }
+    ghost.style.maxWidth = `${Math.max(0, rowsWidth - buffer.cursorX * cellWidth)}px`;
   }
 }
 

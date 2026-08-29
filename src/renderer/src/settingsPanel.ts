@@ -49,6 +49,7 @@ export class SettingsPanel {
   // Which nav group is showing; persists across re-renders (theme changes,
   // slider drags, etc.) so the panel doesn't jump back to the top.
   private activeGroup: string = NAV_GROUPS[0].id;
+  private searchQuery: string = '';
 
   constructor(
     private readonly panelEl: HTMLElement,
@@ -196,8 +197,39 @@ export class SettingsPanel {
     const header = document.createElement('div');
     header.className = 'settings-header';
 
+    const titleGroup = document.createElement('div');
+    titleGroup.className = 'settings-header-title-group';
+
     const title = document.createElement('h2');
     title.textContent = 'Settings';
+    titleGroup.appendChild(title);
+
+    const searchWrap = document.createElement('div');
+    searchWrap.className = 'settings-search-wrap';
+    searchWrap.innerHTML = `<span class="settings-search-icon">${icon('search')}</span>`;
+
+    const searchInput = document.createElement('input');
+    searchInput.type = 'text';
+    searchInput.className = 'settings-search-input';
+    searchInput.placeholder = 'Search settings (font, opacity, shortcut, ai, theme)...';
+    searchInput.value = this.searchQuery;
+    searchInput.spellcheck = false;
+
+    searchInput.addEventListener('input', (e) => {
+      this.searchQuery = (e.target as HTMLInputElement).value;
+      this.applySearchFilter();
+    });
+
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.searchQuery) {
+        e.stopPropagation();
+        this.searchQuery = '';
+        searchInput.value = '';
+        this.applySearchFilter();
+      }
+    });
+
+    searchWrap.appendChild(searchInput);
 
     const closeBtn = document.createElement('button');
     closeBtn.className = 'settings-close-btn';
@@ -206,8 +238,70 @@ export class SettingsPanel {
     closeBtn.innerHTML = '<svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" /></svg>';
     closeBtn.addEventListener('click', () => this.close());
 
-    header.append(title, closeBtn);
+    header.append(titleGroup, searchWrap, closeBtn);
     return header;
+  }
+
+  private applySearchFilter(): void {
+    const query = this.searchQuery.trim().toLowerCase();
+    const groups = this.panelEl.querySelectorAll('.settings-group') as NodeListOf<HTMLElement>;
+    const nav = this.panelEl.querySelector('.settings-nav') as HTMLElement | null;
+
+    if (!query) {
+      if (nav) nav.style.display = '';
+      groups.forEach((groupEl) => {
+        const isCurrent = groupEl.dataset.group === this.activeGroup;
+        groupEl.classList.toggle('hidden', !isCurrent);
+        const sections = groupEl.querySelectorAll('.settings-section, .settings-card, .settings-group-header') as NodeListOf<HTMLElement>;
+        sections.forEach((s) => {
+          s.style.display = '';
+        });
+      });
+      const emptyEl = this.panelEl.querySelector('.settings-search-empty');
+      emptyEl?.remove();
+      return;
+    }
+
+    if (nav) nav.style.display = 'none';
+    let matchCount = 0;
+
+    groups.forEach((groupEl) => {
+      let groupHasMatch = false;
+      const sections = groupEl.querySelectorAll('.settings-section, .settings-card, .about-hero-card, .about-updater-card') as NodeListOf<HTMLElement>;
+      sections.forEach((sec) => {
+        const text = (sec.textContent || '').toLowerCase();
+        const matches = text.includes(query);
+        sec.style.display = matches ? '' : 'none';
+        if (matches) {
+          groupHasMatch = true;
+          matchCount++;
+        }
+      });
+      groupEl.classList.toggle('hidden', !groupHasMatch);
+    });
+
+    let emptyEl = this.panelEl.querySelector('.settings-search-empty') as HTMLElement | null;
+    if (matchCount === 0) {
+      if (!emptyEl) {
+        emptyEl = document.createElement('div');
+        emptyEl.className = 'settings-search-empty';
+        emptyEl.innerHTML = `
+          <div class="settings-empty-icon">${icon('search')}</div>
+          <div class="settings-empty-title">No Settings Matching "${this.escapeHtml(this.searchQuery)}"</div>
+          <div class="settings-empty-desc">Try searching for font, opacity, shell, cursor, shortcut, ai, or theme.</div>
+        `;
+        const content = this.panelEl.querySelector('.settings-content');
+        content?.appendChild(emptyEl);
+      }
+    } else {
+      emptyEl?.remove();
+    }
+  }
+
+  private escapeHtml(text: string): string {
+    const el = document.createElement('div');
+    el.textContent = text;
+    return el.innerHTML;
   }
 
   private buildProfileSection(settings: BitigSettings): HTMLElement {
@@ -461,7 +555,7 @@ export class SettingsPanel {
             <h3 class="about-app-title">Bitig Terminal</h3>
             <span class="about-version-tag">
               <span class="about-version-dot"></span>
-              v1.1.1 Stable
+              v1.1.2 Stable
             </span>
           </div>
           <p class="about-app-tagline">Customizable, GPU-Accelerated Local Windows Terminal Built from Scratch</p>
@@ -518,7 +612,7 @@ export class SettingsPanel {
             await window.bitig.updater.download();
           };
         } else if (res.status === 'not-available') {
-          titleText.textContent = 'Bitig is Up to Date (v1.1.1)';
+          titleText.textContent = 'Bitig is Up to Date (v1.1.2)';
           descText.textContent = 'You are running the latest stable version.';
           checkBtn.innerHTML = `<span class="about-btn-icon">${icon('refresh')}</span> Check Again`;
         } else if (res.status === 'error') {

@@ -464,6 +464,16 @@ export function renderPaneTree(
   return renderPaneNodeInternal(root, activeLeafId, highlightActive, onFocusLeaf);
 }
 
+function refitLeaves(node: PaneNode): void {
+  for (const leaf of collectLeaves(node)) {
+    if (leaf.container.clientWidth === 0 || leaf.container.clientHeight === 0) continue;
+    try {
+      leaf.fitAddon.fit();
+      window.bitig.pty.resize(leaf.id, leaf.terminal.cols, leaf.terminal.rows);
+    } catch {}
+  }
+}
+
 function renderPaneNodeInternal(
   node: PaneNode,
   activeLeafId: string,
@@ -485,12 +495,12 @@ function renderPaneNodeInternal(
 
   const aSlot = document.createElement('div');
   aSlot.className = 'pane-slot';
-  aSlot.style.flexGrow = String(node.ratio);
+  aSlot.style.flex = `${node.ratio} ${node.ratio} 0px`;
   aSlot.appendChild(renderPaneNodeInternal(a, activeLeafId, highlightActive, onFocusLeaf));
 
   const bSlot = document.createElement('div');
   bSlot.className = 'pane-slot';
-  bSlot.style.flexGrow = String(1 - node.ratio);
+  bSlot.style.flex = `${1 - node.ratio} ${1 - node.ratio} 0px`;
   bSlot.appendChild(renderPaneNodeInternal(b, activeLeafId, highlightActive, onFocusLeaf));
 
   const divider = document.createElement('div');
@@ -508,25 +518,46 @@ function wirePaneDivider(
   aSlot: HTMLDivElement,
   bSlot: HTMLDivElement
 ): void {
-  const MIN_FRACTION = 0.1;
+  const MIN_FRACTION = 0.08;
 
   divider.addEventListener('mousedown', (event) => {
+    if (event.button !== 0) return;
     event.preventDefault();
+    event.stopPropagation();
+
     const isRow = splitNode.direction === 'row';
     const rect = wrapper.getBoundingClientRect();
     const totalSize = isRow ? rect.width : rect.height;
+    if (totalSize <= 0) return;
+
     divider.classList.add('dragging');
+    document.body.classList.add(isRow ? 'pane-resizing-row' : 'pane-resizing-col');
+
+    let moveRafId: number | null = null;
 
     const onMouseMove = (moveEvent: MouseEvent): void => {
       const pos = isRow ? moveEvent.clientX - rect.left : moveEvent.clientY - rect.top;
       const ratio = Math.min(1 - MIN_FRACTION, Math.max(MIN_FRACTION, pos / totalSize));
       splitNode.ratio = ratio;
-      aSlot.style.flexGrow = String(ratio);
-      bSlot.style.flexGrow = String(1 - ratio);
+      aSlot.style.flex = `${ratio} ${ratio} 0px`;
+      bSlot.style.flex = `${1 - ratio} ${1 - ratio} 0px`;
+
+      if (moveRafId === null) {
+        moveRafId = requestAnimationFrame(() => {
+          moveRafId = null;
+          refitLeaves(splitNode);
+        });
+      }
     };
 
     const onMouseUp = (): void => {
       divider.classList.remove('dragging');
+      document.body.classList.remove('pane-resizing-row', 'pane-resizing-col');
+      if (moveRafId !== null) {
+        cancelAnimationFrame(moveRafId);
+        moveRafId = null;
+      }
+      refitLeaves(splitNode);
       document.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('mouseup', onMouseUp);
     };

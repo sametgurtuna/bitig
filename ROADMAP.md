@@ -2,7 +2,7 @@
 
 # Bitig Roadmap
 
-<sub>Every milestone through <b>1.1.1</b> is shipped. This document is the design record behind them, and the plan for what comes next.</sub>
+<sub>Every milestone through <b>1.1.2</b> is shipped. This document is the design record behind them, and the plan for what comes next.</sub>
 
 <sub><a href="README.md">README</a> · <a href="FEATURES.md">Features</a> · <a href="CHANGELOG.md">Changelog</a></sub>
 
@@ -18,7 +18,7 @@ decisions are made and revisited once real usage exposes wrong assumptions.
 
 **Status legend:** `[ ]` not started · `[~]` in progress · `[x]` done.
 
-**Current state:** version 1.1.1 is released. Milestones 1 through 22 are
+**Current state:** version 1.1.2 is released. Milestones 1 through 23 are
 complete and shipped as an NSIS installer and a portable executable for
 Windows 11 x64. Work beyond this point is tracked under
 [Post-1.0 Direction](#post-10-direction).
@@ -1214,6 +1214,26 @@ mute until the line is genuinely reset (`Enter`, `Ctrl+C`, `Ctrl+U`, `Ctrl+L`,
 - [x] Overhaul `buildAboutSection` in `settingsPanel.ts` with specs grid and progress bar.
 - [x] Standardize all UI strings across the application to English.
 - [x] Verify build and package `1.1.1` installers.
+
+---
+
+## Milestone 23 - Draggable Split Panes, Settings Search & Performance Architecture (`1.1.2`, done)
+
+**Goal:** Provide smooth interactive mouse-divider resizing for split panes, an instant live search filter for the Settings Panel, full bug fixes for the Otag Workspace modal, and a high-performance Trie engine.
+
+### Technical approach
+
+1. **Draggable Split Panes (`panes.ts`, `style.css`):** Interactive mouse divider with hover glow, cursor lock classes (`col-resize`, `row-resize`), dynamic ratio calculation, and automatic xterm / PTY dimension refits.
+2. **Settings Instant Live Search (`settingsPanel.ts`, `style.css`):** Live search bar inside the Settings header filtering options across all groups in real time with intuitive empty-state guidance.
+3. **Otag Workspace Modal Complete UI Fix (`otagModal.ts`, `style.css`):** Fixed broken icon bindings, glassmorphic centered backdrop, styled save/launch buttons, and stabilized responsive flex layout.
+4. **Engine Optimization & Prefix-Tree Trie (`trie.ts`, `autocomplete.ts`, `fonts.ts`, `tabs.ts`):** O(k) Trie lookups, persistent font caching, PTY rAF data batching, and debounced async main process disk I/O.
+
+### Sub-tasks
+
+- [x] Implement smooth mouse dragging and PTY refit in `panes.ts`.
+- [x] Implement instant search input and multi-group filter in `settingsPanel.ts`.
+- [x] Fix icons, buttons, and layout styles in `otagModal.ts` and `style.css`.
+- [x] Bump version to `1.1.2` across `package.json`, status bar, and documentation.
 
 ---
 
