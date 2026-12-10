@@ -1,6 +1,7 @@
 export const COCKPIT_CHANNELS = {
   openUrl: 'cockpit:open-url',
-  openFile: 'cockpit:open-file'
+  openFile: 'cockpit:open-file',
+  openFolder: 'cockpit:open-folder'
 } as const;
 
 export interface DiscoveredPort {

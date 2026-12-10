@@ -8,7 +8,8 @@ export const WINDOW_CHANNELS = {
   isMaximized: 'window:is-maximized',
   maximizeChange: 'window:maximize-change',
   notify: 'window:notify',
-  newWindow: 'window:new-window'
+  newWindow: 'window:new-window',
+  appVersion: 'window:app-version'
 } as const;
 
 export interface WindowMaximizeChangeEvent {

@@ -12,6 +12,9 @@ export const SETTINGS_CHANNELS = {
   pickBackgroundImage: 'settings:pick-background-image'
 } as const;
 
+/** Arayuz dili: 'auto' sistem diline bakar (tr-* ise Turkce, aksi halde Ingilizce). */
+export type UiLanguage = 'auto' | 'en' | 'tr';
+
 export type BackgroundImageFit = 'cover' | 'contain' | 'center' | 'tile';
 
 export interface AppearanceSettings {
@@ -60,6 +63,8 @@ export interface BitigSettings {
   schemaVersion: 1;
   /** Aktif BitigTheme'in id'si (bkz. themeTypes.ts). */
   activeTheme: string;
+  /** Arayuz dili; degisiklik yeni pencerelerde/yeniden baslatmada uygulanir. */
+  language: UiLanguage;
   appearance: AppearanceSettings;
   terminal: TerminalSettings;
   profiles: ShellProfile[];

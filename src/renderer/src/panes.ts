@@ -22,6 +22,8 @@ export interface PaneLeaf {
   title?: string;
   /** Bu pane'e bagli ghost-text oneri katmani (varsa). */
   suggestions?: InlineSuggestionHost;
+  /** Bu pane'de en son biten komut (durum cubugunda gosterilir). */
+  lastCommand?: { command: string; durationMs: number; exitCode?: number };
 }
 
 export interface PaneSplit {
@@ -46,9 +48,10 @@ export interface CreatePaneLeafOptions {
   onInput?: (data: string) => void;
   onWrite?: (leafId: string, data: string) => void;
   onContextMenu?: (event: MouseEvent, leaf: PaneLeaf) => void;
-  onCursorMove?: (line: number, col: number) => void;
   /** Kabuk calisma dizinini degistirdiginde (OSC 7 / OSC 9;9) tetiklenir. */
   onCwdChange?: (leafId: string, cwd: string) => void;
+  /** Kabuk entegrasyonu OSC 133;D ile onceki komutun bittigini ve cikis kodunu bildirdiginde. */
+  onCommandFinished?: (leafId: string, exitCode: number | undefined) => void;
   copyOnSelect?: boolean;
   pasteOnRightClick?: boolean;
   scrollback?: number;
@@ -125,6 +128,9 @@ export async function createPaneLeaf(
     rescaleOverlappingGlyphs: true,
     scrollback: options?.scrollback ?? 10000,
     allowTransparency: true,
+    // Arama eslesme dekorasyonlari (registerDecoration) "proposed" API'dir;
+    // bu bayrak olmadan SearchAddon.findNext hata firlatip hicbir sey bulmuyordu.
+    allowProposedApi: true,
     theme: terminalTheme
   });
 
@@ -216,12 +222,6 @@ export async function createPaneLeaf(
     }
   });
 
-  // Imlec hareket takibi
-  terminal.onCursorMove(() => {
-    const buffer = terminal.buffer.active;
-    options?.onCursorMove?.(buffer.cursorY + 1, buffer.cursorX + 1);
-  });
-
   const leaf: PaneLeaf = {
     kind: 'leaf',
     id,
@@ -277,6 +277,21 @@ export async function createPaneLeaf(
     });
   } catch {
     // OSC 9 parser desteklenmiyorsa sessizce gec
+  }
+
+  // OSC 133 (FinalTerm): su an yalnizca D (komut bitti; ";<kod>") isleniyor.
+  // A/B/C isaretleri ileride komut bloklari (Damga) icin kullanilacak;
+  // simdilik yutuluyor ki terminale ham metin olarak dusmesin.
+  try {
+    terminal.parser.registerOscHandler(133, (data) => {
+      if (data === 'D' || data.startsWith('D;')) {
+        const code = Number.parseInt(data.slice(2), 10);
+        options?.onCommandFinished?.(id, Number.isFinite(code) ? code : undefined);
+      }
+      return true;
+    });
+  } catch {
+    // OSC 133 parser desteklenmiyorsa sessizce gec
   }
 
   if (options?.inlineSuggestions) {

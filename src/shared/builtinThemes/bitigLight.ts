@@ -3,14 +3,14 @@ import type { BitigTheme } from '../themeTypes';
 export const bitigLight: BitigTheme = {
   schemaVersion: 1,
   id: 'bitig-light',
-  name: 'Bitig Light',
+  name: 'Bitig Gök Açık',
   author: 'Bitig',
   terminal: {
-    background: '#f5f6f8',
-    foreground: '#1f2430',
-    cursor: '#0969da',
+    background: '#f6f8fa',
+    foreground: '#1c2733',
+    cursor: '#14838a',
     cursorAccent: '#ffffff',
-    selectionBackground: '#cfe0ff',
+    selectionBackground: '#cde7ea',
     black: '#24292f',
     red: '#cf222e',
     green: '#1a7f37',
@@ -29,10 +29,15 @@ export const bitigLight: BitigTheme = {
     brightWhite: '#8c959f'
   },
   ui: {
-    background: '#f5f6f8',
-    titlebarBackground: '#eaecef',
-    titlebarText: '#57606a',
-    border: '#d0d7de',
-    accent: '#0969da'
+    background: '#f6f8fa',
+    titlebarBackground: '#eceff3',
+    titlebarText: '#5d6b7a',
+    border: '#d5dce4',
+    accent: '#14838a',
+    text: '#1c2733',
+    accent2: '#a8700f',
+    success: '#2f8a57',
+    warning: '#a8700f',
+    danger: '#c2412f'
   }
 };

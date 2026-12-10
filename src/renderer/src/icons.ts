@@ -28,6 +28,9 @@ const PATHS: Record<string, string> = {
   arrowLeft: '<path d="M12.5 8h-9M7 3.5L2.5 8 7 12.5"/>',
   alert: '<path d="M8 2.6l5.6 9.8H2.4z"/><path d="M8 6.4v2.6M8 11h.01"/>',
   dot: '<circle cx="8" cy="8" r="3.2" fill="currentColor" stroke="none"/>',
+  bitig: '<path d="M5 2.5v11M5 2.5l5.5 2.75L5 8l5.5 2.75L5 13.5"/>',
+  code: '<path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5"/>',
+  clock: '<circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2.1 1.3"/>',
   play: '<path d="M5 3.4l7 4.6-7 4.6z"/>',
 
   // Alan ikonlari

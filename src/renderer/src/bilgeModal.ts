@@ -1,224 +1,171 @@
 import type { TabStore } from './tabs';
 import type { AiPromptResponse } from '../../shared/aiTypes';
-import { icon } from './icons';
+import { ModalShell, button, setButtonContent } from './modal';
+import { t } from './i18n';
 
 /**
- * Bitig Bilge (AI Assistant - Ctrl+I):
- * Natural-language command generation, error explanation, and direct-to-terminal
- * injection modal. Privacy-first architecture: 100% local (Ollama) or BYOK
+ * Bilge (Ctrl+I): dogal dilden komut uretimi ve hata aciklamasi.
+ * Gizlilik oncelikli: tamamen yerel (Ollama) ya da BYOK
  * (OpenAI/Anthropic/Gemini/DeepSeek).
+ *
+ * Akis: yaz -> Enter (uret) -> Enter (calistir) | Tab (satira yaz, duzenle).
+ * Uretilen komut gorunurken metin degistirilirse onizleme dusurulur; bir
+ * sonraki Enter eski komutu degil yeni istegi gonderir.
  */
 export class BilgeModal {
-  private isOpen = false;
+  private readonly shell: ModalShell;
+  private readonly inputEl: HTMLInputElement;
+  private readonly statusEl: HTMLSpanElement;
+  private readonly errorEl: HTMLParagraphElement;
+  private readonly previewEl: HTMLDivElement;
+  private readonly commandEl: HTMLElement;
+  private readonly explanationEl: HTMLDivElement;
+  private readonly runBtn: HTMLButtonElement;
+  private readonly insertBtn: HTMLButtonElement;
+  private readonly copyBtn: HTMLButtonElement;
+
   private isLoading = false;
   private currentResponse: AiPromptResponse | null = null;
-  /** Bumped on every submit; guards against a slow/late response overwriting a newer one. */
+  /** Her gonderimde artar; gec gelen eski bir yanit yenisinin uzerine yazmasin. */
   private requestGeneration = 0;
 
-  private readonly backdropEl: HTMLDivElement;
-  private readonly modalEl: HTMLDivElement;
-  private readonly inputEl: HTMLInputElement;
-  private readonly statusBadgeEl: HTMLSpanElement;
-  private readonly previewContainerEl: HTMLDivElement;
-  private readonly commandCodeEl: HTMLElement;
-  private readonly explanationEl: HTMLDivElement;
-  private readonly executeBtn: HTMLButtonElement;
-  private readonly copyBtn: HTMLButtonElement;
-  private readonly errorBannerEl: HTMLDivElement;
-
-  constructor(
-    private readonly rootEl: HTMLElement,
-    private readonly tabStore: TabStore
-  ) {
-    this.backdropEl = document.createElement('div');
-    this.backdropEl.className = 'bilge-backdrop hidden';
-
-    this.modalEl = document.createElement('div');
-    this.modalEl.className = 'bilge-modal';
-
-    // Header
-    const header = document.createElement('div');
-    header.className = 'bilge-header';
-
-    const titleWrap = document.createElement('div');
-    titleWrap.className = 'bilge-title-wrap';
-    titleWrap.innerHTML = `
-      <span class="bilge-icon">${icon('sparkle')}</span>
-      <span class="bilge-title">Bitig Bilge</span>
-    `;
-
-    const rightWrap = document.createElement('div');
-    rightWrap.className = 'bilge-header-right';
-
-    this.statusBadgeEl = document.createElement('span');
-    this.statusBadgeEl.className = 'bilge-status-badge';
-    this.statusBadgeEl.textContent = 'Ollama / Local';
-
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'bilge-close-btn';
-    closeBtn.title = 'Close (Esc)';
-    closeBtn.innerHTML = icon('x');
-    closeBtn.addEventListener('click', () => this.close());
-
-    rightWrap.append(this.statusBadgeEl, closeBtn);
-    header.append(titleWrap, rightWrap);
-
-    // Input row
-    const inputRow = document.createElement('div');
-    inputRow.className = 'bilge-input-row';
-
-    this.inputEl = document.createElement('input');
-    this.inputEl.type = 'text';
-    this.inputEl.className = 'bilge-input';
-    this.inputEl.placeholder = 'What do you want to do? (e.g. find files over 100MB, list Docker containers)';
-    this.inputEl.spellcheck = false;
-
-    inputRow.appendChild(this.inputEl);
-
-    // Error banner
-    this.errorBannerEl = document.createElement('div');
-    this.errorBannerEl.className = 'bilge-error-banner hidden';
-
-    // Preview Container (Result)
-    this.previewContainerEl = document.createElement('div');
-    this.previewContainerEl.className = 'bilge-preview hidden';
-
-    const cmdBox = document.createElement('div');
-    cmdBox.className = 'bilge-command-box';
-    this.commandCodeEl = document.createElement('code');
-    this.commandCodeEl.className = 'bilge-command-code';
-    cmdBox.appendChild(this.commandCodeEl);
-
-    this.explanationEl = document.createElement('div');
-    this.explanationEl.className = 'bilge-explanation';
-
-    this.previewContainerEl.append(cmdBox, this.explanationEl);
-
-    // Footer actions
-    const footer = document.createElement('div');
-    footer.className = 'bilge-footer';
-
-    const hint = document.createElement('span');
-    hint.className = 'bilge-hint';
-    hint.textContent = 'Enter Send/Run | Tab Edit | Esc Close';
-
-    const actions = document.createElement('div');
-    actions.className = 'bilge-actions';
-
-    this.copyBtn = document.createElement('button');
-    this.copyBtn.className = 'bilge-btn bilge-btn-secondary hidden';
-    this.copyBtn.textContent = 'Copy';
-    this.copyBtn.addEventListener('click', () => {
-      if (this.currentResponse?.command) {
-        void navigator.clipboard.writeText(this.currentResponse.command);
-        this.copyBtn.textContent = 'Copied!';
-        setTimeout(() => {
-          this.copyBtn.textContent = 'Copy';
-        }, 1500);
+  constructor(rootEl: HTMLElement, private readonly tabStore: TabStore) {
+    this.shell = new ModalShell(rootEl, {
+      className: 'bilge-modal',
+      size: 'md',
+      title: t('bilge.title'),
+      subtitle: t('bilge.subtitle'),
+      icon: 'sparkle',
+      hints: [
+        [['Enter'], t('bilge.hint.send')],
+        [['Tab'], t('bilge.hint.edit')],
+        [['Esc'], t('common.close')]
+      ],
+      onClose: () => {
+        // Kapanan modalin gec yanitlari yok sayilsin.
+        this.requestGeneration++;
+        this.setLoadingState(false);
       }
     });
 
-    this.executeBtn = document.createElement('button');
-    this.executeBtn.className = 'bilge-btn bilge-btn-primary hidden';
-    this.executeBtn.textContent = 'Run (Enter)';
-    this.executeBtn.addEventListener('click', () => this.injectAndExecute(true));
+    this.statusEl = document.createElement('span');
+    this.statusEl.className = 'bx-badge bilge-status';
+    this.shell.headerActions?.prepend(this.statusEl);
 
-    actions.append(this.copyBtn, this.executeBtn);
-    footer.append(hint, actions);
+    this.inputEl = document.createElement('input');
+    this.inputEl.type = 'text';
+    this.inputEl.className = 'bx-input';
+    this.inputEl.placeholder = t('bilge.placeholder');
+    this.inputEl.spellcheck = false;
+    this.inputEl.setAttribute('aria-label', t('bilge.subtitle'));
 
-    this.modalEl.append(header, inputRow, this.errorBannerEl, this.previewContainerEl, footer);
-    this.backdropEl.appendChild(this.modalEl);
-    this.rootEl.appendChild(this.backdropEl);
+    this.errorEl = document.createElement('p');
+    this.errorEl.className = 'bilge-error hidden';
+    this.errorEl.setAttribute('role', 'alert');
+
+    this.previewEl = document.createElement('div');
+    this.previewEl.className = 'bilge-preview hidden';
+    this.commandEl = document.createElement('code');
+    this.commandEl.className = 'bx-code';
+    this.explanationEl = document.createElement('div');
+    this.explanationEl.className = 'bilge-explanation';
+    this.previewEl.append(this.commandEl, this.explanationEl);
+
+    this.shell.body.append(this.inputEl, this.errorEl, this.previewEl);
+
+    this.copyBtn = button(t('common.copy'), 'ghost', 'copy', 'sm');
+    this.insertBtn = button(t('bilge.insert'), 'secondary', 'pencil', 'sm');
+    this.runBtn = button(t('common.run'), 'primary', 'play', 'sm');
+    this.shell.footerEnd?.append(this.copyBtn, this.insertBtn, this.runBtn);
+    this.setResultActionsVisible(false);
+
+    this.copyBtn.addEventListener('click', () => {
+      if (!this.currentResponse?.command) return;
+      void navigator.clipboard.writeText(this.currentResponse.command);
+      setButtonContent(this.copyBtn, t('common.copied'), 'check');
+      setTimeout(() => setButtonContent(this.copyBtn, t('common.copy'), 'copy'), 1500);
+    });
+    this.insertBtn.addEventListener('click', () => this.inject(false));
+    this.runBtn.addEventListener('click', () => this.inject(true));
 
     this.inputEl.addEventListener('keydown', (e) => this.handleKeydown(e));
-    this.backdropEl.addEventListener('click', (e) => {
-      if (e.target === this.backdropEl) this.close();
+    this.inputEl.addEventListener('input', () => {
+      if (this.currentResponse) this.clearResult();
     });
   }
 
   toggle(): void {
-    if (this.isOpen) this.close();
+    if (this.shell.isOpen) this.close();
     else void this.open();
   }
 
   async open(initialQuery?: string): Promise<void> {
-    this.isOpen = true;
-    this.currentResponse = null;
+    this.clearResult();
+    this.errorEl.classList.add('hidden');
     this.inputEl.value = initialQuery || '';
-    this.errorBannerEl.classList.add('hidden');
-    this.previewContainerEl.classList.add('hidden');
-    this.executeBtn.classList.add('hidden');
-    this.copyBtn.classList.add('hidden');
-    this.backdropEl.classList.remove('hidden');
-
-    document.addEventListener('keydown', this.handleDocKeydown, true);
-    await this.updateStatusBadge();
-    setTimeout(() => this.inputEl.focus(), 50);
-
-    if (initialQuery) {
-      void this.submitQuery();
-    }
+    this.shell.open(this.inputEl);
+    await this.updateStatus();
+    if (initialQuery) void this.submitQuery();
   }
 
   close(): void {
-    this.isOpen = false;
-    this.backdropEl.classList.add('hidden');
-    document.removeEventListener('keydown', this.handleDocKeydown, true);
+    this.shell.close();
   }
 
-  private readonly handleDocKeydown = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      e.preventDefault();
-      this.close();
-    }
-  };
-
-  private async updateStatusBadge(): Promise<void> {
+  private async updateStatus(): Promise<void> {
     try {
-      const settings = await window.bitig.settings.get();
-      const ai = settings.ai;
+      const { ai } = await window.bitig.settings.get();
       if (!ai?.enabled) {
-        this.statusBadgeEl.textContent = 'Disabled';
-        this.statusBadgeEl.className = 'bilge-status-badge disabled';
+        this.statusEl.className = 'bx-badge bilge-status';
+        this.statusEl.textContent = t('bilge.status.disabled');
       } else {
-        this.statusBadgeEl.textContent = `${ai.provider.toUpperCase()} (${ai.model || 'default'})`;
-        this.statusBadgeEl.className = 'bilge-status-badge active';
+        this.statusEl.className = 'bx-badge bx-badge--accent bilge-status';
+        this.statusEl.textContent = `${ai.provider} · ${ai.model || t('bilge.defaultModel')}`;
       }
     } catch {
-      this.statusBadgeEl.textContent = 'AI Service';
+      this.statusEl.className = 'bx-badge bilge-status';
+      this.statusEl.textContent = t('bilge.status.default');
     }
   }
 
   private handleKeydown(e: KeyboardEvent): void {
-    if (e.key === 'Escape') {
-      this.close();
-      return;
-    }
-
     if (e.key === 'Enter') {
       e.preventDefault();
-      if (this.currentResponse?.command && !this.isLoading) {
-        this.injectAndExecute(true);
-      } else if (!this.isLoading && this.inputEl.value.trim()) {
-        void this.submitQuery();
-      }
+      if (this.isLoading) return;
+      if (this.currentResponse?.command) this.inject(true);
+      else if (this.inputEl.value.trim()) void this.submitQuery();
       return;
     }
-
-    if (e.key === 'Tab') {
-      if (this.currentResponse?.command) {
-        e.preventDefault();
-        this.injectAndExecute(false);
-      }
+    if (e.key === 'Tab' && this.currentResponse?.command) {
+      e.preventDefault();
+      this.inject(false);
     }
   }
 
   private setLoadingState(loading: boolean): void {
     this.isLoading = loading;
-    this.inputEl.disabled = loading;
-    this.executeBtn.disabled = loading;
-    this.copyBtn.disabled = loading;
+    this.inputEl.readOnly = loading;
+    if (loading) {
+      this.statusEl.className = 'bx-badge bx-badge--warning bilge-status';
+      this.statusEl.innerHTML = '<span class="bx-spinner"></span>';
+      this.statusEl.append(t('bilge.status.thinking'));
+    }
+  }
+
+  private setResultActionsVisible(visible: boolean): void {
+    for (const btn of [this.copyBtn, this.insertBtn, this.runBtn]) btn.classList.toggle('hidden', !visible);
+  }
+
+  private clearResult(): void {
+    this.currentResponse = null;
+    this.previewEl.classList.add('hidden');
+    this.setResultActionsVisible(false);
+  }
+
+  private showError(message: string): void {
+    this.errorEl.textContent = message;
+    this.errorEl.classList.remove('hidden');
+    this.clearResult();
   }
 
   private async submitQuery(): Promise<void> {
@@ -226,51 +173,42 @@ export class BilgeModal {
     if (!query || this.isLoading) return;
 
     const generation = ++this.requestGeneration;
+    this.errorEl.classList.add('hidden');
     this.setLoadingState(true);
-    this.errorBannerEl.classList.add('hidden');
-    this.statusBadgeEl.textContent = 'Thinking...';
-    this.statusBadgeEl.classList.add('loading');
 
     const context = this.tabStore.getActiveShellContext();
-
     try {
       const res = await window.bitig.ai.prompt({
         userQuery: query,
         shellType: context.shellType,
         cwd: context.cwd
       });
-
-      // A newer request superseded this one (modal was reopened/resubmitted) - drop this response.
-      if (generation !== this.requestGeneration || !this.isOpen) return;
-
+      if (generation !== this.requestGeneration || !this.shell.isOpen) return;
       this.setLoadingState(false);
-      await this.updateStatusBadge();
+      await this.updateStatus();
 
       if (!res.success || !res.command) {
-        this.errorBannerEl.textContent = res.error || 'Could not generate a command.';
-        this.errorBannerEl.classList.remove('hidden');
-        this.previewContainerEl.classList.add('hidden');
+        this.showError(res.error || t('bilge.error.generic'));
         return;
       }
 
       this.currentResponse = res;
-      this.commandCodeEl.textContent = res.command;
+      this.commandEl.textContent = res.command;
       this.explanationEl.textContent = res.explanation || '';
-      this.previewContainerEl.classList.remove('hidden');
-      this.executeBtn.classList.remove('hidden');
-      this.copyBtn.classList.remove('hidden');
+      this.explanationEl.classList.toggle('hidden', !res.explanation);
+      this.previewEl.classList.remove('hidden');
+      this.setResultActionsVisible(true);
     } catch (err) {
-      if (generation !== this.requestGeneration || !this.isOpen) return;
+      if (generation !== this.requestGeneration || !this.shell.isOpen) return;
       this.setLoadingState(false);
-      await this.updateStatusBadge();
-      this.errorBannerEl.textContent = `Error: ${(err as Error).message || String(err)}`;
-      this.errorBannerEl.classList.remove('hidden');
+      await this.updateStatus();
+      this.showError(t('bilge.error.prefix', { message: (err as Error).message || String(err) }));
     }
   }
 
-  private injectAndExecute(autoEnter: boolean): void {
-    if (!this.currentResponse?.command) return;
-    const cmd = this.currentResponse.command;
+  private inject(autoEnter: boolean): void {
+    const cmd = this.currentResponse?.command;
+    if (!cmd) return;
     this.close();
     this.tabStore.writeToActivePane(autoEnter ? `${cmd}\r` : cmd);
   }

@@ -1,40 +1,49 @@
 import type { BitigTheme } from '../themeTypes';
 
-/** Uygulamanin varsayilan temasi (milestone 1-3 boyunca kullanilan sabit
- *  renklerin aynisi - kullanicinin gormeye alistigi gorunum degismiyor). */
+/**
+ * Bitig'in varsayilan temasi - "Gok": Gokturk mavisi zemin, turkuaz (cini)
+ * aksan, altin sir ikincil vurgu. Krom geri planda, terminal on planda
+ * kalacak sekilde dusuk kontrastli yuzeyler; vurgular yalnizca durum ve
+ * odak icin kullanilir.
+ */
 export const bitigDark: BitigTheme = {
   schemaVersion: 1,
   id: 'bitig-dark',
-  name: 'Bitig Dark',
+  name: 'Bitig Gök',
   author: 'Bitig',
   terminal: {
-    background: '#0f1117',
-    foreground: '#d8dee9',
-    cursor: '#7dd3fc',
-    cursorAccent: '#0f1117',
-    selectionBackground: '#2d3444',
-    black: '#1a1c23',
-    red: '#f47067',
-    green: '#7ee787',
-    yellow: '#e3b341',
-    blue: '#79c0ff',
-    magenta: '#d2a8ff',
-    cyan: '#56d4dd',
-    white: '#d0d7de',
-    brightBlack: '#4b5263',
-    brightRed: '#ff9492',
-    brightGreen: '#a5f3b8',
-    brightYellow: '#f2cc60',
-    brightBlue: '#a5d6ff',
-    brightMagenta: '#e2c5ff',
-    brightCyan: '#8ce4ec',
-    brightWhite: '#ffffff'
+    background: '#0c1118',
+    foreground: '#d6e2ee',
+    cursor: '#3fc1c9',
+    cursorAccent: '#0c1118',
+    selectionBackground: '#22344a',
+    black: '#16202b',
+    red: '#e5604f',
+    green: '#5cc58a',
+    yellow: '#d9a441',
+    blue: '#5aa9e6',
+    magenta: '#c08fd6',
+    cyan: '#3fc1c9',
+    white: '#c9d6e3',
+    brightBlack: '#4a5b6e',
+    brightRed: '#f07f70',
+    brightGreen: '#7fd9a4',
+    brightYellow: '#edc067',
+    brightBlue: '#84c2f0',
+    brightMagenta: '#d4abe6',
+    brightCyan: '#6fd6dc',
+    brightWhite: '#f2f7fb'
   },
   ui: {
-    background: '#0f1117',
-    titlebarBackground: '#14161e',
-    titlebarText: '#8b93a7',
-    border: '#22252f',
-    accent: '#7dd3fc'
+    background: '#0c1118',
+    titlebarBackground: '#0f1620',
+    titlebarText: '#7f91a6',
+    border: '#1f2b3a',
+    accent: '#3fc1c9',
+    text: '#e3ecf5',
+    accent2: '#d9a441',
+    success: '#5cc58a',
+    warning: '#d9a441',
+    danger: '#e5604f'
   }
 };

@@ -1,507 +1,451 @@
 import type { BitigSnippet, SnippetVariable } from '../../shared/snippetTypes';
+import { DEFAULT_SNIPPETS } from '../../shared/snippetTypes';
+import type { MessageKey } from '../../shared/i18n/en';
+import { en } from '../../shared/i18n/en';
 import { fuzzyScore } from './fuzzy';
 import type { TabStore } from './tabs';
-import { icon } from './icons';
+import { ModalShell, button, emptyState, searchField, setButtonContent } from './modal';
+import { t } from './i18n';
 
 type ModalView = 'list' | 'form' | 'editor';
 
+const CATEGORIES: BitigSnippet['category'][] = ['Docker', 'Git', 'Media', 'System', 'Web & Network', 'Kubernetes', 'General'];
+const BUILTIN_IDS = new Set(DEFAULT_SNIPPETS.map((s) => s.id));
+const VARIABLE_PATTERN = /\{\{([a-zA-Z0-9_-]+)\}\}/g;
+
 /**
- * "Bitig Betik" — Parametrik Runbook / Snippet Yoneticisi (Ctrl+Shift+B)
- * Karmaşık CLI komutlarini sablonlar halinde saklar, degiskenler icin gorsel form uretir
- * ve canli onizleme ile aktif terminal oturumuna gonderir.
+ * Betik (Ctrl+Shift+B): parametrik komut sablonlari. Degiskenler icin form
+ * uretir, canli onizleme gosterir ve komutu aktif terminale gonderir.
+ *
+ * Yerlesik sablonlarin ad/aciklama/etiketleri kimliklerine gore sozlukten
+ * gosterilir: snippets.json'da eski bir dilde kayitli kalsalar bile arayuz
+ * dilinde gorunurler. Kullanici sablonlari oldugu gibi gosterilir.
  */
 export class BetikModal {
-  private isOpen = false;
-  private currentView: ModalView = 'list';
+  private readonly shell: ModalShell;
+  private view: ModalView = 'list';
   private snippets: BitigSnippet[] = [];
-  private filteredSnippets: BitigSnippet[] = [];
-  private selectedSnippet: BitigSnippet | null = null;
+  private filtered: BitigSnippet[] = [];
+  private selected: BitigSnippet | null = null;
   private formValues: Record<string, string> = {};
-  private activeCategory: string = 'All';
+  private activeCategory: BitigSnippet['category'] | 'All' = 'All';
+  private query = '';
 
-  private readonly backdropEl: HTMLDivElement;
-  private readonly modalEl: HTMLDivElement;
-  private readonly contentEl: HTMLDivElement;
-
-  constructor(
-    private readonly rootEl: HTMLElement,
-    private readonly tabStore: TabStore
-  ) {
-    this.backdropEl = document.createElement('div');
-    this.backdropEl.className = 'betik-backdrop hidden';
-
-    this.modalEl = document.createElement('div');
-    this.modalEl.className = 'betik-modal';
-
-    this.contentEl = document.createElement('div');
-    this.contentEl.className = 'betik-content';
-
-    this.modalEl.appendChild(this.contentEl);
-    this.backdropEl.appendChild(this.modalEl);
-    this.rootEl.appendChild(this.backdropEl);
-
-    this.backdropEl.addEventListener('click', (e) => {
-      if (e.target === this.backdropEl) this.close();
+  constructor(rootEl: HTMLElement, private readonly tabStore: TabStore) {
+    this.shell = new ModalShell(rootEl, {
+      className: 'betik-modal',
+      size: 'lg',
+      title: t('betik.title'),
+      subtitle: t('betik.subtitle'),
+      icon: 'book',
+      hints: []
     });
 
-    document.addEventListener('keydown', (e) => {
-      if (!this.isOpen) return;
-      if (e.key === 'Escape') {
-        if (this.currentView === 'form' || this.currentView === 'editor') {
-          e.preventDefault();
-          this.switchView('list');
-        } else {
-          this.close();
-        }
+    const newBtn = button(t('betik.new'), 'secondary', 'plus', 'sm');
+    newBtn.addEventListener('click', () => this.switchView('editor'));
+    this.shell.headerActions?.prepend(newBtn);
+
+    // Alt gorunumlerde Esc once listeye doner; listede modal kapanir.
+    this.shell.body.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.view !== 'list') {
+        e.preventDefault();
+        this.switchView('list');
       }
     });
   }
 
   toggle(): void {
-    if (this.isOpen) this.close();
+    if (this.shell.isOpen) this.shell.close();
     else void this.open();
   }
 
   async open(): Promise<void> {
-    this.isOpen = true;
     this.snippets = await window.bitig.snippets.list();
-    this.filteredSnippets = [...this.snippets];
     this.activeCategory = 'All';
+    this.query = '';
+    this.shell.open();
     this.switchView('list');
+  }
 
-    this.backdropEl.classList.remove('hidden');
+  /** Komut paletinden (#) dogrudan bir sablonun formunu acar. */
+  async openSnippet(snippet: BitigSnippet): Promise<void> {
+    this.snippets = await window.bitig.snippets.list();
+    this.shell.open();
+    this.openForm(snippet);
   }
 
   close(): void {
-    this.isOpen = false;
-    this.backdropEl.classList.add('hidden');
+    this.shell.close();
   }
 
   private switchView(view: ModalView): void {
-    this.currentView = view;
-    this.contentEl.replaceChildren();
-
-    if (view === 'list') {
-      this.renderListView();
-    } else if (view === 'form' && this.selectedSnippet) {
-      this.renderParametricFormView(this.selectedSnippet);
-    } else if (view === 'editor') {
-      this.renderEditorView();
-    }
+    this.view = view;
+    this.shell.body.replaceChildren();
+    if (view === 'list') this.renderListView();
+    else if (view === 'form' && this.selected) this.renderFormView(this.selected);
+    else if (view === 'editor') this.renderEditorView();
   }
 
-  // =========================================================================
-  // 1. Liste / Arama Gorunumu
-  // =========================================================================
+  // ---------------------------------------------------------------------
+  // Yerellestirme yardimcilari
+  // ---------------------------------------------------------------------
+
+  private label(snippet: BitigSnippet, field: 'name' | 'desc'): string {
+    const fallback = field === 'name' ? snippet.name : snippet.description;
+    if (!BUILTIN_IDS.has(snippet.id)) return fallback;
+    const key = `snippet.${snippet.id}.${field}` as MessageKey;
+    return key in en ? t(key) : fallback;
+  }
+
+  private variableLabel(snippet: BitigSnippet, variable: SnippetVariable): string {
+    const key = `snippet.${snippet.id}.var.${variable.name}` as MessageKey;
+    if (BUILTIN_IDS.has(snippet.id) && key in en) return t(key);
+    return variable.label || variable.name;
+  }
+
+  private categoryLabel(category: string): string {
+    const key = `betik.cat.${category}` as MessageKey;
+    return key in en ? t(key) : category;
+  }
+
+  // ---------------------------------------------------------------------
+  // 1. Liste
+  // ---------------------------------------------------------------------
 
   private renderListView(): void {
-    const header = document.createElement('div');
-    header.className = 'betik-header';
+    this.shell.setTitle(t('betik.title'), 'book');
+    this.shell.setSubtitle(t('betik.subtitle'));
+    this.shell.setHints([
+      [['Enter'], t('betik.hint.open')],
+      [['Esc'], t('common.close')]
+    ]);
 
-    const titleWrap = document.createElement('div');
-    titleWrap.className = 'betik-title-wrap';
-
-    const title = document.createElement('h2');
-    title.className = 'betik-title';
-    title.innerHTML =
-      `<span class="betik-title-icon">${icon('book')}</span>` +
-      '<span>Bitig Betik</span><span class="betik-badge">Runbooks</span>';
-
-    const desc = document.createElement('p');
-    desc.className = 'betik-subtitle';
-    desc.textContent = 'Run long CLI commands reliably using parametric command templates.';
-
-    titleWrap.append(title, desc);
-
-    const newBtn = document.createElement('button');
-    newBtn.className = 'betik-btn-primary';
-    newBtn.innerHTML = '+ New Betik';
-    newBtn.addEventListener('click', () => this.switchView('editor'));
-
-    header.append(titleWrap, newBtn);
-
-    // Arama ve Kategori Filtresi
     const filterBar = document.createElement('div');
     filterBar.className = 'betik-filter-bar';
+    const search = searchField(t('betik.searchPlaceholder'));
+    search.input.value = this.query;
 
-    const searchInput = document.createElement('input');
-    searchInput.type = 'text';
-    searchInput.className = 'betik-search-input';
-    searchInput.placeholder = 'Search snippets or command patterns (docker, ffmpeg, git...)...';
-
-    const categoryList = document.createElement('div');
-    categoryList.className = 'betik-cat-pills';
-
-    const categories = ['All', 'Docker', 'Git', 'Media', 'System', 'Web & Network', 'Kubernetes'];
-    for (const cat of categories) {
+    const pills = document.createElement('div');
+    pills.className = 'betik-cat-pills';
+    pills.setAttribute('role', 'tablist');
+    const present = new Set(this.snippets.map((s) => s.category));
+    for (const cat of ['All' as const, ...CATEGORIES.filter((c) => present.has(c))]) {
       const pill = document.createElement('button');
       pill.type = 'button';
-      pill.className = `betik-pill ${this.activeCategory === cat ? 'active' : ''}`;
-      pill.textContent = cat;
+      pill.className = `betik-pill${this.activeCategory === cat ? ' active' : ''}`;
+      pill.setAttribute('role', 'tab');
+      pill.textContent = this.categoryLabel(cat);
       pill.addEventListener('click', () => {
         this.activeCategory = cat;
-        this.filterSnippets(searchInput.value);
-        this.renderSnippetGrid(grid);
-        categoryList.querySelectorAll('.betik-pill').forEach((p) => p.classList.remove('active'));
-        pill.classList.add('active');
+        pills.querySelectorAll('.betik-pill').forEach((p) => p.classList.toggle('active', p === pill));
+        this.renderGrid(grid);
       });
-      categoryList.appendChild(pill);
+      pills.appendChild(pill);
     }
-
-    filterBar.append(searchInput, categoryList);
+    filterBar.append(search.wrap, pills);
 
     const grid = document.createElement('div');
     grid.className = 'betik-grid';
-    this.renderSnippetGrid(grid);
+    this.renderGrid(grid);
 
-    searchInput.addEventListener('input', () => {
-      this.filterSnippets(searchInput.value);
-      this.renderSnippetGrid(grid);
+    search.input.addEventListener('input', () => {
+      this.query = search.input.value;
+      this.renderGrid(grid);
+    });
+    search.input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && this.filtered[0]) {
+        e.preventDefault();
+        this.openForm(this.filtered[0]);
+      }
     });
 
-    this.contentEl.append(header, filterBar, grid);
-    setTimeout(() => searchInput.focus(), 50);
+    this.shell.body.append(filterBar, grid);
+    search.input.focus();
   }
 
-  private filterSnippets(query: string): void {
-    let list = this.snippets;
-    if (this.activeCategory !== 'All') {
-      list = list.filter((s) => s.category === this.activeCategory);
+  private applyFilter(): void {
+    const list =
+      this.activeCategory === 'All' ? this.snippets : this.snippets.filter((s) => s.category === this.activeCategory);
+    const query = this.query.trim();
+    if (!query) {
+      this.filtered = list;
+      return;
     }
+    this.filtered = list
+      .map((s) => ({
+        s,
+        res: fuzzyScore(
+          query,
+          `${this.label(s, 'name')} ${this.label(s, 'desc')} ${s.template} ${(s.tags || []).join(' ')}`
+        )
+      }))
+      .filter(({ res }) => res.matches)
+      .sort((a, b) => b.res.score - a.res.score)
+      .map(({ s }) => s);
+  }
 
-    if (!query.trim()) {
-      this.filteredSnippets = list;
+  private renderGrid(grid: HTMLElement): void {
+    this.applyFilter();
+    grid.replaceChildren();
+
+    if (this.filtered.length === 0) {
+      const empty = emptyState(t('betik.empty'), t('betik.emptyDesc'));
+      empty.style.gridColumn = '1 / -1';
+      grid.appendChild(empty);
       return;
     }
 
-    const scored: { snippet: BitigSnippet; score: number }[] = [];
-    for (const s of list) {
-      const matchTarget = `${s.name} ${s.description} ${s.template} ${(s.tags || []).join(' ')}`;
-      const res = fuzzyScore(query, matchTarget);
-      if (res.matches) {
-        scored.push({ snippet: s, score: res.score });
-      }
-    }
-    scored.sort((a, b) => b.score - a.score);
-    this.filteredSnippets = scored.map((s) => s.snippet);
-  }
-
-  private renderSnippetGrid(gridEl: HTMLElement): void {
-    gridEl.replaceChildren();
-
-    if (this.filteredSnippets.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'betik-empty';
-      empty.textContent = 'No matching snippet found.';
-      gridEl.appendChild(empty);
-      return;
-    }
-
-    for (const snippet of this.filteredSnippets) {
+    for (const snippet of this.filtered) {
       const card = document.createElement('div');
-      card.className = 'betik-card';
+      card.className = 'bx-card betik-card';
+      card.tabIndex = 0;
 
-      const cardHeader = document.createElement('div');
-      cardHeader.className = 'betik-card-header';
+      const header = document.createElement('div');
+      header.className = 'betik-card-header';
+      const title = document.createElement('h3');
+      title.className = 'betik-card-title';
+      title.textContent = this.label(snippet, 'name');
+      const cat = document.createElement('span');
+      cat.className = 'bx-badge';
+      cat.textContent = this.categoryLabel(snippet.category);
+      header.append(title, cat);
 
-      const cardTitle = document.createElement('h3');
-      cardTitle.className = 'betik-card-title';
-      cardTitle.textContent = snippet.name;
+      const desc = document.createElement('p');
+      desc.className = 'betik-card-desc';
+      desc.textContent = this.label(snippet, 'desc');
 
-      const catBadge = document.createElement('span');
-      catBadge.className = 'betik-card-cat';
-      catBadge.textContent = snippet.category;
+      const code = document.createElement('div');
+      code.className = 'bx-code';
+      code.appendChild(renderTemplate(snippet.template));
 
-      cardHeader.append(cardTitle, catBadge);
-
-      const cardDesc = document.createElement('p');
-      cardDesc.className = 'betik-card-desc';
-      cardDesc.textContent = snippet.description;
-
-      const codePreview = document.createElement('div');
-      codePreview.className = 'betik-code-snippet';
-      codePreview.textContent = snippet.template;
-
-      const cardFooter = document.createElement('div');
-      cardFooter.className = 'betik-card-footer';
-
-      const runBtn = document.createElement('button');
-      runBtn.className = 'betik-btn-run';
-      runBtn.innerHTML = icon('play') + '<span>Run / Fill In</span>';
-      runBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        this.openSnippetForm(snippet);
+      card.append(header, desc, code);
+      card.addEventListener('click', () => this.openForm(snippet));
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          this.openForm(snippet);
+        }
       });
-
-      cardFooter.appendChild(runBtn);
-
-      card.append(cardHeader, cardDesc, codePreview, cardFooter);
-      card.addEventListener('click', () => this.openSnippetForm(snippet));
-
-      gridEl.appendChild(card);
+      grid.appendChild(card);
     }
   }
 
-  private openSnippetForm(snippet: BitigSnippet): void {
-    this.selectedSnippet = snippet;
-    // Degiskenleri cikar ve varsayilan degerleri ata
-    const vars = this.extractVariables(snippet);
+  private openForm(snippet: BitigSnippet): void {
+    this.selected = snippet;
     this.formValues = {};
-    for (const v of vars) {
-      this.formValues[v.name] = v.defaultValue || '';
-    }
+    for (const v of extractVariables(snippet)) this.formValues[v.name] = v.defaultValue || '';
     this.switchView('form');
   }
 
-  // =========================================================================
-  // 2. Parametrik Form & Canli Onizleme Gorunumu
-  // =========================================================================
+  // ---------------------------------------------------------------------
+  // 2. Parametre formu + canli onizleme
+  // ---------------------------------------------------------------------
 
-  private renderParametricFormView(snippet: BitigSnippet): void {
-    const header = document.createElement('div');
-    header.className = 'betik-header';
+  private renderFormView(snippet: BitigSnippet): void {
+    this.shell.setTitle(this.label(snippet, 'name'), 'book');
+    this.shell.setSubtitle(this.label(snippet, 'desc'));
+    this.shell.setHints([
+      [['Enter'], t('betik.run')],
+      [['Esc'], t('betik.hint.back')]
+    ]);
 
-    const backBtn = document.createElement('button');
-    backBtn.className = 'betik-btn-back';
-    backBtn.innerHTML = icon('arrowLeft') + '<span>Back (Esc)</span>';
-    backBtn.addEventListener('click', () => this.switchView('list'));
-
-    const titleWrap = document.createElement('div');
-    titleWrap.className = 'betik-title-wrap';
-
-    const title = document.createElement('h2');
-    title.textContent = snippet.name;
-
-    const desc = document.createElement('p');
-    desc.className = 'betik-subtitle';
-    desc.textContent = snippet.description;
-
-    titleWrap.append(title, desc);
-    header.append(backBtn, titleWrap);
-
-    // Form Alani
-    const formContainer = document.createElement('div');
-    formContainer.className = 'betik-form-container';
-
-    const variables = this.extractVariables(snippet);
-
+    const variables = extractVariables(snippet);
+    const preview = document.createElement('div');
+    preview.className = 'bx-code';
     const updatePreview = (): void => {
-      previewBox.textContent = this.composeCommand(snippet.template, this.formValues);
+      preview.replaceChildren(renderTemplate(composeCommand(snippet.template, this.formValues)));
     };
 
+    let firstInput: HTMLInputElement | null = null;
     if (variables.length > 0) {
-      const fieldsGrid = document.createElement('div');
-      fieldsGrid.className = 'betik-fields-grid';
-
-      variables.forEach((v, idx) => {
-        const fieldGroup = document.createElement('div');
-        fieldGroup.className = 'betik-field-group';
-
-        const label = document.createElement('label');
-        label.className = 'betik-field-label';
-        label.textContent = v.label || v.name;
-
+      const fields = document.createElement('div');
+      fields.className = 'betik-fields-grid';
+      for (const v of variables) {
+        const group = document.createElement('label');
+        const label = document.createElement('span');
+        label.className = 'bx-label';
+        label.textContent = this.variableLabel(snippet, v);
         const input = document.createElement('input');
         input.type = 'text';
-        input.className = 'betik-field-input';
+        input.className = 'bx-input is-mono';
         input.value = this.formValues[v.name] || '';
         input.placeholder = v.defaultValue || v.name;
-
+        input.spellcheck = false;
         input.addEventListener('input', () => {
           this.formValues[v.name] = input.value;
           updatePreview();
         });
-
         input.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' && !e.ctrlKey) {
+          if (e.key === 'Enter') {
             e.preventDefault();
-            this.executeSnippet(snippet);
+            this.execute(snippet);
           }
         });
-
-        if (idx === 0) {
-          setTimeout(() => input.focus(), 50);
-        }
-
-        fieldGroup.append(label, input);
-        fieldsGrid.appendChild(fieldGroup);
-      });
-
-      formContainer.appendChild(fieldsGrid);
+        firstInput ??= input;
+        group.append(label, input);
+        fields.appendChild(group);
+      }
+      this.shell.body.appendChild(fields);
     } else {
-      const noVarsMsg = document.createElement('p');
-      noVarsMsg.className = 'betik-no-vars';
-      noVarsMsg.textContent = 'This template has no parameters. You can run it directly.';
-      formContainer.appendChild(noVarsMsg);
+      const note = document.createElement('p');
+      note.className = 'betik-note';
+      note.textContent = t('betik.noParams');
+      this.shell.body.appendChild(note);
     }
 
-    // Canli Komut Onizleme Kutusu
-    const previewSection = document.createElement('div');
-    previewSection.className = 'betik-preview-section';
-
-    const previewLabel = document.createElement('div');
-    previewLabel.className = 'betik-preview-label';
-    previewLabel.textContent = 'Live Command Preview (Will Run In Terminal)';
-
-    const previewBox = document.createElement('div');
-    previewBox.className = 'betik-preview-box';
+    const previewWrap = document.createElement('div');
+    const previewLabel = document.createElement('span');
+    previewLabel.className = 'bx-label';
+    previewLabel.textContent = t('betik.preview');
+    previewWrap.append(previewLabel, preview);
     updatePreview();
 
-    previewSection.append(previewLabel, previewBox);
-
-    // Eylem Butonlari
-    const actionsBar = document.createElement('div');
-    actionsBar.className = 'betik-actions-bar';
-
-    const copyBtn = document.createElement('button');
-    copyBtn.className = 'betik-btn-secondary';
-    copyBtn.innerHTML = icon('copy') + '<span>Copy to Clipboard</span>';
+    const actions = document.createElement('div');
+    actions.className = 'confirm-actions';
+    actions.style.padding = '0';
+    const backBtn = button(t('common.back'), 'ghost', 'arrowLeft');
+    backBtn.addEventListener('click', () => this.switchView('list'));
+    const copyBtn = button(t('betik.copy'), 'secondary', 'copy');
     copyBtn.addEventListener('click', () => {
-      const cmd = this.composeCommand(snippet.template, this.formValues);
-      void navigator.clipboard.writeText(cmd);
-      copyBtn.innerHTML = icon('check') + '<span>Copied</span>';
-      setTimeout(() => (copyBtn.innerHTML = icon('copy') + '<span>Copy to Clipboard</span>'), 1500);
+      void navigator.clipboard.writeText(composeCommand(snippet.template, this.formValues));
+      setButtonContent(copyBtn, t('common.copied'), 'check');
+      setTimeout(() => setButtonContent(copyBtn, t('betik.copy'), 'copy'), 1500);
     });
+    const runBtn = button(t('betik.run'), 'primary', 'play');
+    runBtn.addEventListener('click', () => this.execute(snippet));
+    actions.append(backBtn, copyBtn, runBtn);
+    backBtn.style.marginRight = 'auto';
 
-    const runBtn = document.createElement('button');
-    runBtn.className = 'betik-btn-primary';
-    runBtn.innerHTML = icon('play') + '<span>Send to Terminal &amp; Run (Enter)</span>';
-    runBtn.addEventListener('click', () => {
-      this.executeSnippet(snippet);
-    });
-
-    actionsBar.append(copyBtn, runBtn);
-
-    this.contentEl.append(header, formContainer, previewSection, actionsBar);
+    this.shell.body.append(previewWrap, actions);
+    (firstInput ?? runBtn).focus();
   }
 
-  private executeSnippet(snippet: BitigSnippet): void {
-    const finalCmd = this.composeCommand(snippet.template, this.formValues);
+  private execute(snippet: BitigSnippet): void {
+    const finalCmd = composeCommand(snippet.template, this.formValues);
     this.close();
-    // Aktif terminale komutu ve Enter karakterini (\r) gonder
     this.tabStore.writeToActivePane(`${finalCmd}\r`);
   }
 
-  private extractVariables(snippet: BitigSnippet): SnippetVariable[] {
-    const regex = /\{\{([a-zA-Z0-9_-]+)\}\}/g;
-    const foundNames: string[] = [];
-    let match: RegExpExecArray | null;
-
-    while ((match = regex.exec(snippet.template)) !== null) {
-      if (!foundNames.includes(match[1])) {
-        foundNames.push(match[1]);
-      }
-    }
-
-    const definedVars = snippet.variables || [];
-    return foundNames.map((name) => {
-      const existing = definedVars.find((v) => v.name === name);
-      return existing || { name, label: name, defaultValue: '' };
-    });
-  }
-
-  private composeCommand(template: string, values: Record<string, string>): string {
-    return template.replace(/\{\{([a-zA-Z0-9_-]+)\}\}/g, (_match, varName: string) => {
-      const val = values[varName];
-      return val !== undefined && val !== '' ? val : `{{${varName}}}`;
-    });
-  }
-
-  // =========================================================================
-  // 3. Yeni / Duzenle Betik Editoru
-  // =========================================================================
+  // ---------------------------------------------------------------------
+  // 3. Yeni sablon editoru
+  // ---------------------------------------------------------------------
 
   private renderEditorView(): void {
-    const header = document.createElement('div');
-    header.className = 'betik-header';
-
-    const backBtn = document.createElement('button');
-    backBtn.className = 'betik-btn-back';
-    backBtn.innerHTML = icon('arrowLeft') + '<span>Back (Esc)</span>';
-    backBtn.addEventListener('click', () => this.switchView('list'));
-
-    const title = document.createElement('h2');
-    title.textContent = 'Add New Betik Template';
-
-    header.append(backBtn, title);
+    this.shell.setTitle(t('betik.editorTitle'), 'pencil');
+    this.shell.setSubtitle(t('betik.subtitle'));
+    this.shell.setHints([[['Esc'], t('betik.hint.back')]]);
 
     const form = document.createElement('div');
     form.className = 'betik-editor-form';
 
-    // Template name
-    const nameGroup = this.buildInputGroup('Template Name', 'e.g. Docker PostgreSQL Container');
-    // Description
-    const descGroup = this.buildInputGroup('Description', 'e.g. Starts a PostgreSQL 16 database');
-    // Category
-    const catGroup = document.createElement('div');
-    catGroup.className = 'betik-field-group';
-    const catLabel = document.createElement('label');
-    catLabel.className = 'betik-field-label';
-    catLabel.textContent = 'Category';
+    const nameInput = textInput(t('betik.field.namePlaceholder'));
+    const descInput = textInput(t('betik.field.descPlaceholder'));
     const catSelect = document.createElement('select');
-    catSelect.className = 'betik-field-input';
-    ['Docker', 'Git', 'Media', 'System', 'Web & Network', 'Kubernetes', 'General'].forEach((cat) => {
+    catSelect.className = 'bx-input';
+    for (const cat of CATEGORIES) {
       const opt = document.createElement('option');
       opt.value = cat;
-      opt.textContent = cat;
+      opt.textContent = this.categoryLabel(cat);
       catSelect.appendChild(opt);
-    });
-    catGroup.append(catLabel, catSelect);
-
-    // Command template
-    const tplGroup = document.createElement('div');
-    tplGroup.className = 'betik-field-group';
-    const tplLabel = document.createElement('label');
-    tplLabel.className = 'betik-field-label';
-    tplLabel.textContent = 'Command Template (use {{name}} for variables)';
+    }
+    catSelect.value = 'General';
     const tplArea = document.createElement('textarea');
-    tplArea.className = 'betik-field-input betik-textarea';
-    tplArea.placeholder = 'e.g. docker run -d -p {{port}}:5432 -e POSTGRES_PASSWORD={{password}} postgres:16';
+    tplArea.className = 'bx-input';
+    tplArea.placeholder = t('betik.field.templatePlaceholder');
     tplArea.rows = 4;
-    tplGroup.append(tplLabel, tplArea);
+    tplArea.spellcheck = false;
 
-    const saveBtn = document.createElement('button');
-    saveBtn.className = 'betik-btn-primary';
-    saveBtn.textContent = 'Save Template';
+    const row = document.createElement('div');
+    row.className = 'betik-editor-row';
+    row.append(field(t('betik.field.name'), nameInput), field(t('betik.field.category'), catSelect));
+
+    const error = document.createElement('p');
+    error.className = 'bilge-error hidden';
+
+    const actions = document.createElement('div');
+    actions.className = 'confirm-actions';
+    actions.style.padding = '0';
+    const backBtn = button(t('common.back'), 'ghost', 'arrowLeft');
+    backBtn.style.marginRight = 'auto';
+    backBtn.addEventListener('click', () => this.switchView('list'));
+    const saveBtn = button(t('betik.saveTemplate'), 'primary', 'check');
+    actions.append(backBtn, saveBtn);
+
     saveBtn.addEventListener('click', async () => {
-      const name = (nameGroup.querySelector('input') as HTMLInputElement).value.trim();
-      const descText = (descGroup.querySelector('input') as HTMLInputElement).value.trim();
+      const name = nameInput.value.trim();
       const template = tplArea.value.trim();
-      const category = catSelect.value as any;
-
+      nameInput.classList.toggle('is-invalid', !name);
+      tplArea.classList.toggle('is-invalid', !template);
       if (!name || !template) {
-        alert('Please enter at least a Template Name and a Command Template.');
+        error.textContent = t('betik.validation');
+        error.classList.remove('hidden');
         return;
       }
-
-      const newSnippet: BitigSnippet = {
+      const snippet: BitigSnippet = {
         id: `custom-${crypto.randomUUID().slice(0, 8)}`,
         name,
-        description: descText,
+        description: descInput.value.trim(),
         template,
-        category
+        category: catSelect.value as BitigSnippet['category']
       };
-
-      this.snippets = await window.bitig.snippets.save(newSnippet);
-      this.filteredSnippets = [...this.snippets];
+      this.snippets = await window.bitig.snippets.save(snippet);
       this.switchView('list');
     });
 
-    form.append(nameGroup, descGroup, catGroup, tplGroup, saveBtn);
-    this.contentEl.append(header, form);
-  }
-
-  private buildInputGroup(label: string, placeholder: string): HTMLElement {
-    const group = document.createElement('div');
-    group.className = 'betik-field-group';
-    const lbl = document.createElement('label');
-    lbl.className = 'betik-field-label';
-    lbl.textContent = label;
-    const inp = document.createElement('input');
-    inp.type = 'text';
-    inp.className = 'betik-field-input';
-    inp.placeholder = placeholder;
-    group.append(lbl, inp);
-    return group;
+    form.append(row, field(t('betik.field.desc'), descInput), field(t('betik.field.template'), tplArea), error, actions);
+    this.shell.body.appendChild(form);
+    nameInput.focus();
   }
 }
+
+function extractVariables(snippet: BitigSnippet): SnippetVariable[] {
+  const names: string[] = [];
+  for (const match of snippet.template.matchAll(VARIABLE_PATTERN)) {
+    if (!names.includes(match[1])) names.push(match[1]);
+  }
+  const defined = snippet.variables || [];
+  return names.map((name) => defined.find((v) => v.name === name) ?? { name, label: name, defaultValue: '' });
+}
+
+function composeCommand(template: string, values: Record<string, string>): string {
+  return template.replace(VARIABLE_PATTERN, (_m, name: string) => {
+    const value = values[name];
+    return value !== undefined && value !== '' ? value : `{{${name}}}`;
+  });
+}
+
+/** Sablonu, doldurulmamis {{degisken}}leri vurgulayarak cizer. */
+function renderTemplate(text: string): DocumentFragment {
+  const frag = document.createDocumentFragment();
+  let last = 0;
+  for (const match of text.matchAll(VARIABLE_PATTERN)) {
+    const index = match.index ?? 0;
+    frag.append(text.slice(last, index));
+    const tok = document.createElement('span');
+    tok.className = 'tok-var';
+    tok.textContent = match[0];
+    frag.appendChild(tok);
+    last = index + match[0].length;
+  }
+  frag.append(text.slice(last));
+  return frag;
+}
+
+function textInput(placeholder: string): HTMLInputElement {
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'bx-input';
+  input.placeholder = placeholder;
+  input.addEventListener('input', () => input.classList.remove('is-invalid'));
+  return input;
+}
+
+function field(labelText: string, control: HTMLElement): HTMLLabelElement {
+  const wrap = document.createElement('label');
+  const label = document.createElement('span');
+  label.className = 'bx-label';
+  label.textContent = labelText;
+  wrap.append(label, control);
+  return wrap;
+}
+

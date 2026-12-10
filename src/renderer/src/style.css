@@ -1,52 +1,721 @@
 :root {
   color-scheme: dark;
-  --bitig-bg: #0f1117;
-  /* Terminal alani ve ayarlar paneli scrim'i; appearance.ts opaklik
-     uygulanmis rgba ile gunceller. Buradakiler sadece ilk kare icin
-     varsayilan. */
-  --bitig-terminal-bg: #0f1117;
-  --bitig-panel-scrim: #0f1117;
-  --bitig-titlebar-bg: #14161e;
-  --bitig-surface: rgba(255, 255, 255, 0.035);
-  --bitig-surface-hover: rgba(255, 255, 255, 0.07);
-  --bitig-border: #22252f;
-  --bitig-border-soft: rgba(255, 255, 255, 0.06);
-  --bitig-text-dim: #8b93a7;
-  --bitig-text: #e4e9f4;
-  --bitig-accent: #7dd3fc;
-  --bitig-accent-2: #a78bfa;
-  --bitig-accent-soft: rgba(125, 211, 252, 0.14);
-  --bitig-accent-gradient: linear-gradient(135deg, #7dd3fc 0%, #a78bfa 100%);
-  --bitig-danger: #f47067;
-  --bitig-success: #4ade80;
+  /* Tema renkleri appearance.ts tarafindan aktif temadan enjekte edilir;
+     buradakiler yalnizca ilk kare icin "Gok" varsayilanlaridir.
+     KURAL: bilesenler sabit renk kullanmaz - her renk bu token'lardan ya
+     da onlarin color-mix turevlerinden gelir (acik tema ancak boyle dogru
+     calisir). */
+  --bitig-bg: #0c1118;
+  --bitig-bg-solid: #0c1118;
+  --bitig-terminal-bg: #0c1118;
+  --bitig-panel-scrim: #0c1118;
+  --bitig-titlebar-bg: #0f1620;
+  --bitig-surface-raised: #141b24;
+  --bitig-surface-sunken: #080c11;
+  --bitig-border: #1f2b3a;
+  --bitig-text: #e3ecf5;
+  --bitig-text-dim: #7f91a6;
+  --bitig-accent: #3fc1c9;
+  --bitig-accent-2: #d9a441;
+  --bitig-on-accent: #0b1016;
+  --bitig-success: #5cc58a;
+  --bitig-warning: #d9a441;
+  --bitig-danger: #e5604f;
 
-  /* Radius scale — her kontrol turu icin tek bir merkezi olcek. */
-  --r-xs: 5px;
-  --r-sm: 7px;
-  --r-md: 9px;
-  --r-lg: 13px;
-  --r-xl: 18px;
+  /* Turev yuzeyler: metin renginin seffaf katmanlari - koyu temada
+     aydinlatir, acik temada koyulastirir. */
+  --bitig-surface: color-mix(in srgb, var(--bitig-text) 3.5%, transparent);
+  --bitig-surface-hover: color-mix(in srgb, var(--bitig-text) 7%, transparent);
+  --bitig-surface-active: color-mix(in srgb, var(--bitig-text) 11%, transparent);
+  --bitig-border-soft: color-mix(in srgb, var(--bitig-border) 60%, transparent);
+  --bitig-accent-soft: color-mix(in srgb, var(--bitig-accent) 13%, transparent);
+  --bitig-accent-line: color-mix(in srgb, var(--bitig-accent) 45%, transparent);
+  --bitig-focus-ring: 0 0 0 2px color-mix(in srgb, var(--bitig-accent) 35%, transparent);
+  /* Geriye donuk uyumluluk: eski kurallar gradient bekliyordu; Gok dili
+     duz renk kullanir. */
+  --bitig-accent-gradient: var(--bitig-accent);
+
+  /* Radius olcegi */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 10px;
+  --r-xl: 14px;
   --bitig-radius: var(--r-lg);
 
-  /* Tipografi: Windows 11'in native "Segoe UI Variable" varsa onceligi
-     alir, yoksa klasik Segoe UI / sistem fontuna duser. */
+  /* Tipografi: govde Segoe UI Variable; basliklar, rozetler ve kisayollar
+     terminal fontuyla (appearance.ts --bitig-font-mono'yu kullanicinin
+     terminal fontuna esitler). */
   --bitig-font: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   --bitig-font-mono: 'Cascadia Code', 'Cascadia Mono', Consolas, monospace;
+  --fs-xs: 10.5px;
+  --fs-sm: 11.5px;
+  --fs-md: 12.5px;
+  --fs-lg: 14px;
 
-  /* Hareket dili: tek bir easing egrisi, her yerde ayni "hiss". */
+  /* Hareket dili */
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-fast: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-fast: 0.12s;
+  --dur: 0.18s;
 
-  /* Golge olcegi: derinlik hep ayni ailenin uyeleri. */
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
-  --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.55);
+  /* Golge olcegi */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.45);
   --shadow-glow: 0 0 0 1px color-mix(in srgb, var(--bitig-accent) 20%, transparent);
+}
+
+:root[data-theme-kind='light'] {
+  --shadow-sm: 0 1px 2px rgba(15, 25, 40, 0.08);
+  --shadow-md: 0 8px 24px rgba(15, 25, 40, 0.1);
+  --shadow-lg: 0 18px 48px rgba(15, 25, 40, 0.16);
+}
+
+/* ==========================================================================
+   TASARIM SISTEMI - ortak bilesenler (bkz. modal.ts)
+   Butun modaller, butonlar, girdiler, rozetler ve klavye ipuclari bu
+   siniflari kullanir. Aileye ozgu (.otag-*, .betik-* ...) kurallar YALNIZ
+   yerlesim icindir; renk/kenar/golge buradan gelir.
+   ========================================================================== */
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+@keyframes bx-rise {
+  from { opacity: 0; transform: translateY(-6px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes fadeInDown {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes bx-spin {
+  to { transform: rotate(360deg); }
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* --- Modal iskeleti --- */
+.bx-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 11vh 16px 16px;
+  background: color-mix(in srgb, var(--bitig-bg-solid) 55%, rgba(0, 0, 0, 0.25));
+  backdrop-filter: blur(6px);
+  animation: fadeIn var(--dur-fast) var(--ease-fast);
+}
+
+.bx-backdrop--center {
+  align-items: center;
+  padding-top: 16px;
+}
+
+.bx-backdrop--overlay {
+  position: fixed;
+  z-index: 10001;
+}
+
+.bx-modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-height: min(78vh, 720px);
+  background: var(--bitig-surface-raised);
+  border: 1px solid var(--bitig-border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  animation: bx-rise var(--dur) var(--ease);
+}
+
+.bx-modal--sm { max-width: 440px; }
+.bx-modal--md { max-width: 620px; }
+.bx-modal--lg { max-width: 840px; }
+
+.bx-modal-header {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 14px 12px 18px;
+  border-bottom: 1px solid var(--bitig-border);
+}
+
+/* Basligin altinda ince bir aksan cizgisi: tum modallerin ortak imzasi. */
+.bx-modal-header::after {
+  content: '';
+  position: absolute;
+  left: 18px;
+  bottom: -1px;
+  width: 28px;
+  height: 1px;
+  background: var(--bitig-accent);
+}
+
+.bx-modal-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.bx-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font: 600 var(--fs-lg) / 1.25 var(--bitig-font-mono);
+  letter-spacing: -0.01em;
+  color: var(--bitig-text);
+}
+
+.bx-modal-title .bitig-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--bitig-accent);
+}
+
+.bx-modal-subtitle {
+  margin: 0;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--bitig-text-dim);
+}
+
+.bx-modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.bx-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 14px 18px;
+  overflow-y: auto;
+}
+
+.bx-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 14px 8px 18px;
+  border-top: 1px solid var(--bitig-border);
+  background: var(--bitig-surface-sunken);
+  font-size: var(--fs-xs);
+  color: var(--bitig-text-dim);
+}
+
+.bx-modal-footer-end {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bx-hints {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+
+.bx-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.bx-hint > span {
+  margin-left: 3px;
+}
+
+.bx-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--bitig-border);
+  border-bottom-width: 2px;
+  border-radius: var(--r-xs);
+  background: var(--bitig-surface-raised);
+  font: 500 10px/1 var(--bitig-font-mono);
+  color: var(--bitig-text-dim);
+  white-space: nowrap;
+}
+
+/* --- Butonlar --- */
+.bx-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  font: 600 var(--fs-md) / 1 var(--bitig-font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-fast), border-color var(--dur-fast) var(--ease-fast),
+    color var(--dur-fast) var(--ease-fast);
+}
+
+.bx-btn .bitig-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.bx-btn--sm {
+  height: 24px;
+  padding: 0 9px;
+  font-size: var(--fs-sm);
+}
+
+.bx-btn--primary {
+  background: var(--bitig-accent);
+  color: var(--bitig-on-accent);
+}
+
+.bx-btn--primary:hover {
+  background: color-mix(in srgb, var(--bitig-accent) 86%, var(--bitig-text));
+}
+
+.bx-btn--secondary {
+  background: var(--bitig-surface);
+  border-color: var(--bitig-border);
+  color: var(--bitig-text);
+}
+
+.bx-btn--secondary:hover {
+  background: var(--bitig-surface-hover);
+}
+
+.bx-btn--ghost {
+  background: transparent;
+  color: var(--bitig-text-dim);
+}
+
+.bx-btn--ghost:hover {
+  background: var(--bitig-surface-hover);
+  color: var(--bitig-text);
+}
+
+.bx-btn--danger {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--bitig-danger) 40%, transparent);
+  color: var(--bitig-danger);
+}
+
+.bx-btn--danger:hover,
+.bx-btn--danger.is-solid {
+  background: var(--bitig-danger);
+  border-color: var(--bitig-danger);
+  color: #fff;
+}
+
+.bx-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.bx-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--bitig-text-dim);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-fast), color var(--dur-fast) var(--ease-fast);
+}
+
+.bx-icon-btn .bitig-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.bx-icon-btn:hover {
+  background: var(--bitig-surface-hover);
+  color: var(--bitig-text);
+}
+
+.bx-icon-btn.is-danger:hover {
+  background: color-mix(in srgb, var(--bitig-danger) 14%, transparent);
+  color: var(--bitig-danger);
+}
+
+/* --- Girdiler --- */
+.bx-input,
+.bx-field {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  border: 1px solid var(--bitig-border);
+  border-radius: var(--r-sm);
+  background: var(--bitig-surface-sunken);
+  color: var(--bitig-text);
+  font: var(--fs-md) / 1 var(--bitig-font);
+  transition: border-color var(--dur-fast) var(--ease-fast), box-shadow var(--dur-fast) var(--ease-fast);
+}
+
+.bx-input {
+  padding: 0 10px;
+  outline: none;
+}
+
+textarea.bx-input {
+  height: auto;
+  padding: 8px 10px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.bx-input.is-mono,
+textarea.bx-input {
+  font-family: var(--bitig-font-mono);
+  font-size: var(--fs-sm);
+}
+
+.bx-input:focus,
+.bx-field:focus-within {
+  border-color: var(--bitig-accent-line);
+  box-shadow: var(--bitig-focus-ring);
+}
+
+.bx-input.is-invalid,
+.bx-field.is-invalid {
+  border-color: var(--bitig-danger);
+}
+
+.bx-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  cursor: text;
+}
+
+.bx-field > .bitig-icon {
+  width: 14px;
+  height: 14px;
+  color: var(--bitig-text-dim);
+}
+
+.bx-field-input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.bx-label {
+  display: block;
+  margin-bottom: 5px;
+  font: 600 var(--fs-xs) / 1.2 var(--bitig-font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--bitig-text-dim);
+}
+
+/* Basliksiz modallerde (palet, gecmis) ust arama satiri. */
+.bx-search-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 16px;
+  height: 48px;
+  flex: 0 0 auto;
+  border-bottom: 1px solid var(--bitig-border);
+}
+
+.bx-search-row > .bitig-icon {
+  width: 15px;
+  height: 15px;
+  color: var(--bitig-accent);
+}
+
+.bx-search-row input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--bitig-text);
+  font: var(--fs-lg) / 1 var(--bitig-font);
+  outline: none;
+}
+
+.bx-search-row input::placeholder,
+.bx-field-input::placeholder,
+.bx-input::placeholder {
+  color: color-mix(in srgb, var(--bitig-text-dim) 75%, transparent);
+}
+
+/* --- Rozetler --- */
+.bx-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--r-xs);
+  background: var(--bitig-surface-hover);
+  font: 500 10px/1 var(--bitig-font-mono);
+  color: var(--bitig-text-dim);
+  white-space: nowrap;
+}
+
+.bx-badge .bitig-icon {
+  width: 11px;
+  height: 11px;
+}
+
+.bx-badge--accent {
+  background: var(--bitig-accent-soft);
+  color: var(--bitig-accent);
+}
+
+.bx-badge--gold {
+  background: color-mix(in srgb, var(--bitig-accent-2) 14%, transparent);
+  color: var(--bitig-accent-2);
+}
+
+.bx-badge--success {
+  background: color-mix(in srgb, var(--bitig-success) 14%, transparent);
+  color: var(--bitig-success);
+}
+
+.bx-badge--danger {
+  background: color-mix(in srgb, var(--bitig-danger) 14%, transparent);
+  color: var(--bitig-danger);
+}
+
+.bx-badge--warning {
+  background: color-mix(in srgb, var(--bitig-warning) 14%, transparent);
+  color: var(--bitig-warning);
+}
+
+/* --- Liste satirlari (palet, gecmis, otag) --- */
+.bx-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  padding: 6px;
+  overflow-y: auto;
+}
+
+.bx-list-group {
+  padding: 10px 10px 4px;
+  font: 600 10px/1 var(--bitig-font-mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--bitig-text-dim);
+}
+
+.bx-list-group:first-child {
+  padding-top: 4px;
+}
+
+.bx-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border-radius: var(--r-sm);
+  color: var(--bitig-text);
+  cursor: pointer;
+}
+
+.bx-row.is-active {
+  background: var(--bitig-accent-soft);
+}
+
+.bx-row.is-active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--bitig-accent);
+}
+
+.bx-row-icon {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  color: var(--bitig-text-dim);
+}
+
+.bx-row.is-active .bx-row-icon {
+  color: var(--bitig-accent);
+}
+
+.bx-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.bx-row-title {
+  overflow: hidden;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bx-row-title mark {
+  background: none;
+  color: var(--bitig-accent);
+  font-weight: 700;
+}
+
+.bx-row-sub {
+  overflow: hidden;
+  font-size: var(--fs-xs);
+  color: var(--bitig-text-dim);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bx-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  font-size: var(--fs-xs);
+  color: var(--bitig-text-dim);
+}
+
+/* --- Kart --- */
+.bx-card {
+  border: 1px solid var(--bitig-border);
+  border-radius: var(--r-md);
+  background: var(--bitig-surface);
+}
+
+/* --- Bos durum (Orhun ayirici motifiyle) --- */
+.bx-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 32px 20px;
+  text-align: center;
+}
+
+.bx-motif {
+  width: 64px;
+  height: 16px;
+  margin-bottom: 6px;
+  color: var(--bitig-accent-2);
+}
+
+.bx-empty-title {
+  font: 600 var(--fs-md) / 1.3 var(--bitig-font-mono);
+  color: var(--bitig-text);
+}
+
+.bx-empty-desc {
+  max-width: 380px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--bitig-text-dim);
+}
+
+/* --- Kod / komut onizleme --- */
+.bx-code {
+  padding: 10px 12px;
+  border: 1px solid var(--bitig-border);
+  border-radius: var(--r-sm);
+  background: var(--bitig-surface-sunken);
+  font: var(--fs-md) / 1.5 var(--bitig-font-mono);
+  color: var(--bitig-text);
+  white-space: pre-wrap;
+  word-break: break-all;
+  user-select: text;
+}
+
+.bx-code .tok-var {
+  color: var(--bitig-accent-2);
+}
+
+.bx-spinner {
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: bx-spin 0.7s linear infinite;
+}
+
+/* --- Erisilebilirlik --- */
+:where(button, [role='button'], [role='tab'], a, select, input[type='checkbox'], input[type='range'], summary):focus-visible {
+  outline: 2px solid var(--bitig-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Yerel form kontrolleri (range, checkbox, radio) tema aksanini kullansin. */
+input[type='range'],
+input[type='checkbox'],
+input[type='radio'],
+progress {
+  accent-color: var(--bitig-accent);
 }
 
 ::selection {
   background: color-mix(in srgb, var(--bitig-accent) 35%, transparent);
-  color: #fff;
+  color: var(--bitig-text);
 }
 
 /* Ince, temayla uyumlu scrollbar - ayarlar paneli/modaller disinda da
@@ -110,35 +779,16 @@ body {
   box-shadow: var(--shadow-lg);
 }
 
-/* Pencerenin ust kenarinda ince, temayla uyumlu bir "canli" cizgi -
-   markasal bir imza, islevsel bir sey degistirmiyor ama pencereyi tek
-   bakista tanidik kiliyor (bkz. Warp/Arc'in ust kenar aksani). */
-#app::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 1px;
-  z-index: 2;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    color-mix(in srgb, var(--bitig-accent) 55%, transparent) 35%,
-    color-mix(in srgb, var(--bitig-accent-2) 55%, transparent) 65%,
-    transparent 100%
-  );
-  pointer-events: none;
-  opacity: 0.7;
-}
-
+/* z-index: icerik katmanlarinin (#terminal-shell, #settings-panel: 1) ve durum
+   cubugunun (10) ustunde olmali; yoksa profil menusu gibi title bar'dan
+   sarkan acilir ogeler terminalin arkasinda kalir. */
 #titlebar {
   position: relative;
-  z-index: 1;
+  z-index: 20;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 36px;
+  height: 38px;
   flex: 0 0 auto;
   background: var(--bitig-titlebar-bg);
   border-bottom: 1px solid var(--bitig-border);
@@ -147,47 +797,38 @@ body {
   user-select: none;
 }
 
-/* Sekmeler ayri bir serit yerine dogrudan title bar'da, uygulama adinin
-   yanında yasiyor - tek satirlik, goz yormayan bir gorunum icin. Bos kalan
-   alan (tab listesi + "+" butonundan sonrasi) hala surukleme bolgesi. */
+/* Sekmeler dogrudan title bar'da yasar; bos kalan alan surukleme bolgesi. */
 #titlebar-drag {
   display: flex;
   align-items: center;
   height: 100%;
   min-width: 0;
   flex: 1 1 auto;
-  padding-left: 10px;
-  gap: 8px;
+  padding-left: 8px;
+  gap: 6px;
 }
 
+/* Marka isareti: Orhun yazisindaki "b" harfinden esinlenen tek glif.
+   Metin yerine isaret: ilk sekmenin basligiyla ("Bitig") cakismaz, yer
+   kaplamaz. */
 #titlebar-label {
-  flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  font: 600 11.5px/1 var(--bitig-font);
-  color: var(--bitig-text-dim);
-  letter-spacing: 0.02em;
-  /* Arkaplan gorseli acikken (milestone 5) title bar kismen saydamlasabilir;
-     golge, altinda ne olursa olsun metni okunakli tutar. */
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  color: var(--bitig-accent);
 }
 
-/* Kucuk marka isareti: gradient aksan, "Bitig" metninin solunda. */
-#titlebar-label::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  background: var(--bitig-accent-gradient);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--bitig-accent) 60%, transparent);
-  flex: 0 0 auto;
+#titlebar-label svg {
+  width: 16px;
+  height: 16px;
 }
 
 #titlebar-controls {
   display: flex;
   height: 100%;
-  /* Butonlar tiklanabilir olmali: drag bolgesinin disina cikariyoruz. */
   -webkit-app-region: no-drag;
 }
 
@@ -195,13 +836,13 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
+  width: 44px;
   height: 100%;
   border: none;
   background: transparent;
   color: var(--bitig-text-dim);
   cursor: pointer;
-  transition: background 0.12s var(--ease-fast), color 0.12s var(--ease-fast);
+  transition: background var(--dur-fast) var(--ease-fast), color var(--dur-fast) var(--ease-fast);
 }
 
 .titlebar-btn svg {
@@ -210,30 +851,26 @@ body {
   fill: none;
   stroke: currentColor;
   stroke-width: 1;
-  /* text-shadow'un ikon karsiligi: arkaplan gorseli uzerinde de secilebilir kalsin. */
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
 }
 
 .titlebar-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bitig-surface-hover);
   color: var(--bitig-text);
 }
 
 .titlebar-btn-close:hover {
-  background: var(--bitig-danger);
-  color: #1a0d0c;
+  background: #c42b1c;
+  color: #fff;
 }
 
 #tabbar-list {
   display: flex;
   align-items: center;
   height: 100%;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
-  /* Sekmeler tiklanabilir olmali: title bar'in surukleme bolgesinin
-     disina cikariyoruz (parent #titlebar-drag drag'i miras birakiyor). */
   -webkit-app-region: no-drag;
 }
 
@@ -241,55 +878,104 @@ body {
   display: none;
 }
 
+/* --- Sekme --- */
 .tab {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  height: 25px;
-  max-width: 164px;
-  min-width: 84px;
-  padding: 0 6px 0 11px;
+  gap: 7px;
+  height: 28px;
+  max-width: 200px;
+  min-width: 96px;
+  padding: 0 4px 0 9px;
   flex: 0 0 auto;
-  border-radius: var(--r-sm);
   border: 1px solid transparent;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--bitig-text-dim);
-  font: 11.5px/1 var(--bitig-font);
+  font: 500 var(--fs-md) / 1 var(--bitig-font);
   cursor: pointer;
   user-select: none;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
-  transition: background 0.14s var(--ease-fast), color 0.14s var(--ease-fast),
-    border-color 0.14s var(--ease-fast);
+  transition: background var(--dur-fast) var(--ease-fast), color var(--dur-fast) var(--ease-fast);
 }
 
 .tab:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--bitig-surface);
   color: var(--bitig-text);
 }
 
 .tab.active {
-  background: var(--bitig-bg);
+  background: var(--bitig-surface-hover);
   border-color: var(--bitig-border-soft);
   color: var(--bitig-text);
-  box-shadow: var(--shadow-sm);
 }
 
-/* Aktif sekmenin solunda ince, gradient bir aksan cizgisi - "hangi sekme
-   aktif" bilgisini renkten once, hemen fark edilir bir sekilde verir. */
-.tab.active::before {
+/* Aktif sekmenin altinda kisa aksan cizgisi. */
+.tab.active::after {
   content: '';
   position: absolute;
-  left: 3px;
-  top: 5px;
-  bottom: 5px;
-  width: 2px;
+  left: 50%;
+  bottom: -1px;
+  width: 18px;
+  height: 2px;
+  margin-left: -9px;
   border-radius: 2px;
-  background: var(--bitig-accent-gradient);
+  background: var(--bitig-accent);
 }
 
 .tab.drag-over {
-  border-color: var(--bitig-accent);
+  border-color: var(--bitig-accent-line);
+}
+
+/* Sekmenin solundaki durum yuvasi: profil ikonu -> calisiyor (spinner) ->
+   bitti (tik / carpi). Okunmamis cikti varsa sag ustte bir nokta. */
+.tab-status {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: var(--tab-profile-color, var(--bitig-text-dim));
+}
+
+.tab-status .bitig-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.tab[data-state='running'] .tab-status {
+  color: var(--bitig-accent);
+}
+
+.tab[data-state='success'] .tab-status {
+  color: var(--bitig-success);
+}
+
+.tab[data-state='error'] .tab-status {
+  color: var(--bitig-danger);
+}
+
+.tab-spinner {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: bx-spin 0.8s linear infinite;
+}
+
+.tab.has-unread .tab-status::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 6px;
+  height: 6px;
+  border: 1.5px solid var(--bitig-titlebar-bg);
+  border-radius: 50%;
+  background: var(--bitig-accent);
 }
 
 .tab-title {
@@ -305,19 +991,25 @@ body {
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: transparent;
   color: inherit;
-  opacity: 0.7;
+  opacity: 0;
   cursor: pointer;
+  transition: opacity var(--dur-fast) var(--ease-fast), background var(--dur-fast) var(--ease-fast);
+}
+
+.tab:hover .tab-close,
+.tab.active .tab-close,
+.tab-close:focus-visible {
+  opacity: 0.7;
 }
 
 .tab-close:hover {
-  background: var(--bitig-danger);
-  color: #1a0d0c;
+  background: var(--bitig-surface-active);
   opacity: 1;
 }
 
@@ -329,17 +1021,18 @@ body {
   stroke-width: 1.4;
 }
 
-/* Port Sniffer badge styles live further down (live-updating variant); see
-   the "Port Sniffer" section below - this used to be a duplicate,
-   superseded copy of those rules and has been removed. */
-
 #new-tab-group {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 2px;
   flex: 0 0 auto;
+  margin-left: 2px;
+  border-radius: var(--r-sm);
   -webkit-app-region: no-drag;
+}
+
+#new-tab-group:hover {
+  background: var(--bitig-surface);
 }
 
 #new-tab-btn,
@@ -348,18 +1041,18 @@ body {
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  height: 24px;
+  height: 28px;
   border: none;
-  border-radius: var(--r-xs);
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--bitig-text-dim);
   cursor: pointer;
   -webkit-app-region: no-drag;
-  transition: background 0.15s var(--ease-fast), color 0.15s var(--ease-fast);
+  transition: background var(--dur-fast) var(--ease-fast), color var(--dur-fast) var(--ease-fast);
 }
 
 #new-tab-btn {
-  width: 24px;
+  width: 28px;
 }
 
 #new-tab-dropdown-btn {
@@ -370,7 +1063,7 @@ body {
 #new-tab-btn:hover,
 #new-tab-dropdown-btn:hover,
 #new-tab-dropdown-btn.active {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bitig-surface-hover);
   color: var(--bitig-text);
 }
 
@@ -382,74 +1075,76 @@ body {
   stroke-width: 1.4;
 }
 
-.profile-dropdown-menu.hidden {
-  display: none;
-}
-
 .profile-dropdown-menu {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
   z-index: 100;
-  min-width: 200px;
-  padding: 6px;
-  background: var(--bitig-panel-scrim);
-  backdrop-filter: blur(16px);
-  border: 1px solid var(--bitig-border);
-  border-radius: 8px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  animation: fadeInDown 0.15s ease-out;
-}
-
-@keyframes fadeInDown {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  gap: 1px;
+  min-width: 260px;
+  padding: 5px;
+  border: 1px solid var(--bitig-border);
+  border-radius: var(--r-md);
+  background: var(--bitig-surface-raised);
+  box-shadow: var(--shadow-md);
+  animation: bx-rise var(--dur-fast) var(--ease);
 }
 
 .profile-dropdown-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
+  gap: 9px;
+  height: 30px;
+  padding: 0 8px;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--bitig-text);
-  font: 12px/1.2 var(--bitig-font);
+  font: var(--fs-md) / 1 var(--bitig-font);
   text-align: left;
   cursor: pointer;
-  transition: background 0.12s;
 }
 
-.profile-dropdown-item:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--bitig-accent);
+.profile-dropdown-item:hover,
+.profile-dropdown-item:focus-visible {
+  background: var(--bitig-accent-soft);
+  outline: none;
 }
 
-.profile-dropdown-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+.profile-dropdown-icon {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
   flex: 0 0 auto;
+  color: var(--profile-color, var(--bitig-text-dim));
+}
+
+.profile-dropdown-icon .bitig-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.bx-kbd-group {
+  display: inline-flex;
+  gap: 3px;
 }
 
 .profile-dropdown-name {
   flex: 1 1 auto;
+  white-space: nowrap;
 }
 
 .profile-dropdown-shortcut {
-  font-size: 10px;
-  color: var(--bitig-text-dim);
-  opacity: 0.7;
+  display: inline-flex;
+  gap: 2px;
+}
+
+.profile-dropdown-separator {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--bitig-border);
 }
 
 #settings-btn {
@@ -458,9 +1153,10 @@ body {
   justify-content: center;
   flex: 0 0 auto;
   width: 34px;
-  height: 100%;
-  margin-right: 4px;
+  height: 28px;
+  margin-right: 6px;
   border: none;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--bitig-text-dim);
   cursor: pointer;
@@ -469,17 +1165,13 @@ body {
 
 #settings-btn:hover,
 #settings-btn.active {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bitig-surface-hover);
   color: var(--bitig-text);
 }
 
-#settings-btn svg {
-  width: 12px;
-  height: 12px;
-  stroke: currentColor;
-  stroke-width: 1;
-  fill: currentColor;
-  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
+#settings-btn .bitig-icon {
+  width: 15px;
+  height: 15px;
 }
 
 /* Terminal alani hicbir arkaplan boyamaz: renk #app'ten, arkaplan gorseli
@@ -541,7 +1233,7 @@ body {
 
 .settings-header h2 {
   margin: 0;
-  font: 600 14px/1 var(--bitig-font);
+  font: 600 var(--fs-lg) / 1 var(--bitig-font-mono);
   letter-spacing: -0.01em;
   color: var(--bitig-text);
   white-space: nowrap;
@@ -571,7 +1263,7 @@ body {
 .settings-search-input {
   width: 100%;
   padding: 6px 12px 6px 30px;
-  background: rgba(255, 255, 255, 0.04);
+  background: color-mix(in srgb, var(--bitig-text) 4%, transparent);
   border: 1px solid var(--bitig-border);
   border-radius: var(--r-sm);
   color: var(--bitig-text);
@@ -582,7 +1274,7 @@ body {
 
 .settings-search-input:focus {
   border-color: var(--bitig-accent);
-  background: rgba(255, 255, 255, 0.07);
+  background: color-mix(in srgb, var(--bitig-text) 7%, transparent);
   box-shadow: 0 0 0 2px var(--bitig-accent-soft);
 }
 
@@ -601,7 +1293,7 @@ body {
   height: 44px;
   margin-bottom: 12px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.04);
+  background: color-mix(in srgb, var(--bitig-text) 4%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -641,7 +1333,7 @@ body {
 }
 
 .settings-close-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--bitig-text) 8%, transparent);
   color: var(--bitig-text);
 }
 
@@ -688,7 +1380,7 @@ body {
 }
 
 .settings-nav-item:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: color-mix(in srgb, var(--bitig-text) 5%, transparent);
   color: var(--bitig-text);
 }
 
@@ -743,11 +1435,22 @@ body {
 }
 
 .settings-section h3 {
-  margin: 0 0 10px;
-  font: 600 11px/1 var(--bitig-font);
-  color: var(--bitig-text-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font: 600 var(--fs-sm) / 1 var(--bitig-font-mono);
+  color: var(--bitig-text);
+  letter-spacing: 0.01em;
+}
+
+/* Baslik oncesi kisa aksan cizgisi: modal basliklariyla ayni dil. */
+.settings-section h3::before {
+  content: '';
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--bitig-accent);
 }
 
 .theme-grid {
@@ -884,8 +1587,8 @@ body {
   position: absolute;
   cursor: pointer;
   inset: 0;
-  background-color: var(--bitig-surface, #1e222d);
-  border: 1px solid var(--bitig-border, #333846);
+  background-color: var(--bitig-surface);
+  border: 1px solid var(--bitig-border);
   border-radius: 20px;
   transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
@@ -897,15 +1600,15 @@ body {
   width: 14px;
   left: 3px;
   bottom: 3px;
-  background-color: var(--bitig-text-dim, #94a3b8);
+  background-color: var(--bitig-text-dim);
   border-radius: 50%;
   transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.2s ease;
 }
 
 .bitig-switch input:checked + .bitig-switch-slider {
-  background-color: var(--bitig-accent, #7dd3fc);
-  border-color: var(--bitig-accent, #7dd3fc);
-  box-shadow: 0 0 10px rgba(125, 211, 252, 0.35);
+  background-color: var(--bitig-accent);
+  border-color: var(--bitig-accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--bitig-accent) 35%, transparent);
 }
 
 .bitig-switch input:checked + .bitig-switch-slider:before {
@@ -1004,6 +1707,25 @@ body {
   cursor: default;
 }
 
+.settings-btn-secondary .bitig-icon {
+  width: 13px;
+  height: 13px;
+}
+
+.settings-btn-secondary[hidden] {
+  display: none;
+}
+
+.settings-btn-danger {
+  color: var(--bitig-danger);
+}
+
+.settings-btn-danger.is-armed {
+  border-color: var(--bitig-danger);
+  background: var(--bitig-danger);
+  color: #fff;
+}
+
 .settings-reset-section {
   padding-top: 20px;
   margin-top: 4px;
@@ -1017,7 +1739,7 @@ body {
   padding: 12px;
   border: 1px solid var(--bitig-border);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--bitig-text) 3%, transparent);
   color: var(--bitig-text);
   line-height: 1.5;
   overflow-x: auto;
@@ -1091,12 +1813,13 @@ body {
 
 .pane-divider {
   position: relative;
-  flex: 0 0 3px;
+  flex: 0 0 1px;
   background: var(--bitig-border);
   z-index: 10;
-  transition: background 0.15s ease, box-shadow 0.15s ease;
+  transition: background var(--dur-fast) var(--ease-fast);
 }
 
+/* Cizgi 1px ama tutma alani genis: fare bulmak icin ugrasmasin. */
 .pane-divider::before {
   content: '';
   position: absolute;
@@ -1105,19 +1828,18 @@ body {
 }
 
 .pane-divider-row {
-  width: 3px;
+  width: 1px;
   cursor: col-resize;
 }
 
 .pane-divider-column {
-  height: 3px;
+  height: 1px;
   cursor: row-resize;
 }
 
 .pane-divider:hover,
 .pane-divider.dragging {
   background: var(--bitig-accent);
-  box-shadow: 0 0 8px rgba(125, 211, 252, 0.6);
 }
 
 body.pane-resizing-row,
@@ -1152,19 +1874,43 @@ body.pane-resizing-col * {
   white-space: pre;
   overflow: hidden;
   opacity: 0.38;
-  color: var(--bitig-fg, #d8dee9);
+  color: var(--bitig-fg);
   letter-spacing: 0;
   font-style: normal;
   font-weight: 400;
   font-variant-ligatures: none;
 }
 
-/* Birden fazla pane aciksa odakli olani ince bir kenarlikla belli et; tek
-   pane varken bu vurgu gereksiz gorsel gurultu olur (bkz. tabs.ts
-   renderTabPanes: highlightActive sadece 2+ pane'de true). */
-.pane-leaf-active {
-  outline: 1px solid var(--bitig-accent);
-  outline-offset: -1px;
+/* Odak dili (2+ pane): odakli olmayan pane'ler hafifce karartilir, odakli
+   pane'in ustunde ince bir aksan cizgisi durur. Tek pane ya da zoom'da hicbiri
+   uygulanmaz (bkz. tabs.ts renderTabPanes: highlightActive sadece 2+ pane'de
+   true; zoom'daki pane .pane-split disinda render edilir). */
+.pane-split .pane-leaf::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--bitig-bg-solid) 38%, transparent);
+  opacity: 1;
+  transition: opacity var(--dur) var(--ease-fast);
+}
+
+.pane-split .pane-leaf.pane-leaf-active::after {
+  opacity: 0;
+}
+
+.pane-leaf-active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  height: 2px;
+  pointer-events: none;
+  background: var(--bitig-accent);
+  opacity: 0.85;
 }
 
 /* xterm.js kendi canvas'ini olusturuyor; kapsayici container tam yer kaplasin. */
@@ -1179,9 +1925,37 @@ body.pane-resizing-col * {
      boyayip hem seffafligi hem arkaplan gorselini orten katmandi; renk
      zaten #app'ten geldigi icin burayi saydam yapiyoruz. */
   background-color: transparent;
-  /* xterm.js'in kendi scrollbar'i yerine ince, temayla uyumlu bir gorunum. */
-  scrollbar-width: thin;
-  scrollbar-color: var(--bitig-border) transparent;
+}
+
+/* xterm 6'nin VS Code kokenli kaydirma cubugu: renkler tema uzerinden
+   (appearance.ts -> scrollbarSlider*), burada sadece ok dugmeleri ve
+   ust golge kapatilir, kaydirici inceltilir. */
+#terminal-root .xterm {
+  --vscode-scrollbar-shadow: transparent;
+}
+
+/* xterm 6'da gorunen kaydirici .xterm-scrollable-element'tir; .xterm-viewport
+   yalnizca kaydirma konumunu tasir. Onun yerel (Windows'ta oklu) cubugu
+   gizlenmezse sag kenarda ikinci, eski tip bir cubuk beliriyor. */
+#terminal-root .xterm-viewport {
+  scrollbar-width: none;
+}
+
+#terminal-root .xterm .xterm-scrollable-element > .scrollbar > .scra {
+  display: none !important;
+}
+
+#terminal-root .xterm .xterm-scrollable-element > .scrollbar.vertical > .slider {
+  left: 3px !important;
+  width: 6px !important;
+  border-radius: 3px;
+}
+
+#terminal-root .xterm .xterm-scrollable-element > .scrollbar.vertical:hover > .slider,
+#terminal-root .xterm .xterm-scrollable-element > .scrollbar.vertical > .slider.active {
+  left: 2px !important;
+  width: 8px !important;
+  border-radius: 4px;
 }
 
 /* ==========================================================================
@@ -1190,89 +1964,105 @@ body.pane-resizing-col * {
 
 .terminal-search-bar {
   position: absolute;
-  top: 12px;
-  right: 16px;
+  top: 10px;
+  right: 18px;
   z-index: 50;
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px;
-  background: var(--bitig-panel-scrim);
-  backdrop-filter: blur(20px);
+  padding: 5px 6px 5px 5px;
   border: 1px solid var(--bitig-border);
-  border-radius: 8px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
-  animation: fadeInDown 0.15s ease-out;
-}
-
-.terminal-search-bar.hidden {
-  display: none;
+  border-radius: var(--r-md);
+  background: var(--bitig-surface-raised);
+  box-shadow: var(--shadow-md);
+  animation: bx-rise var(--dur-fast) var(--ease);
 }
 
 .search-input {
-  width: 180px;
-  height: 24px;
-  padding: 2px 8px;
+  width: 200px;
+  height: 26px;
+  padding: 0 8px;
   border: 1px solid var(--bitig-border);
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.3);
+  border-radius: var(--r-sm);
+  background: var(--bitig-surface-sunken);
   color: var(--bitig-text);
-  font: 12px/1 var(--bitig-font);
+  font: var(--fs-sm) / 1 var(--bitig-font-mono);
   outline: none;
-  transition: border-color 0.15s;
+  transition: border-color var(--dur-fast) var(--ease-fast);
 }
 
 .search-input:focus {
   border-color: var(--bitig-accent);
 }
 
+.search-input.search-input-error {
+  border-color: var(--bitig-danger);
+}
+
 .search-match-count {
-  font: 11px/1 var(--bitig-font);
+  min-width: 56px;
   color: var(--bitig-text-dim);
-  min-width: 48px;
+  font: var(--fs-xs) / 1 var(--bitig-font-mono);
+  font-variant-numeric: tabular-nums;
   text-align: center;
+  white-space: nowrap;
+}
+
+.search-match-count.search-count-error {
+  color: var(--bitig-danger);
 }
 
 .search-controls {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
 }
 
 .search-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 22px;
-  padding: 0 6px;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   background: transparent;
   color: var(--bitig-text-dim);
-  font: 11px/1 var(--bitig-font-mono);
+  font: 600 var(--fs-xs) / 1 var(--bitig-font-mono);
   cursor: pointer;
-  transition: all 0.12s;
+  transition: background var(--dur-fast) var(--ease-fast), color var(--dur-fast) var(--ease-fast);
 }
 
 .search-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--bitig-surface-hover);
   color: var(--bitig-text);
 }
 
+.search-btn .bitig-icon {
+  width: 13px;
+  height: 13px;
+}
+
 .search-toggle-btn.active {
-  background: var(--bitig-accent);
-  color: #0f1117;
-  font-weight: bold;
+  border-color: var(--bitig-accent-line);
+  background: var(--bitig-accent-soft);
+  color: var(--bitig-accent);
+}
+
+/* "ab" tam sozcuk: alti cizili, VS Code'daki gibi sinir gostergesi. */
+.search-whole-word {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .search-icon-btn {
-  width: 22px;
+  width: 24px;
   padding: 0;
 }
 
-.search-icon-btn svg {
-  width: 9px;
-  height: 9px;
+.search-controls .search-icon-btn:first-of-type {
+  margin-left: 4px;
 }
 
 /* ==========================================================================
@@ -1308,12 +2098,24 @@ body.pane-resizing-col * {
 .profile-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
   padding: 6px 10px;
-  background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--bitig-border);
-  border-radius: 6px;
-  font-size: 12px;
+  border-radius: var(--r-sm);
+  background: var(--bitig-surface);
+  font-size: var(--fs-sm);
+}
+
+.profile-badge-icon {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  color: var(--profile-color, var(--bitig-accent));
+}
+
+.profile-badge-icon .bitig-icon {
+  width: 14px;
+  height: 14px;
 }
 
 .profile-badge-dot {
@@ -1361,19 +2163,19 @@ body.pane-resizing-col * {
   justify-content: space-between;
   gap: 12px;
   padding: 8px 12px;
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--bitig-text) 3%, transparent);
   border: 1px solid var(--bitig-border);
   border-radius: 6px;
   transition: all 0.15s;
 }
 
 .keybinding-row:hover {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.15);
+  background: color-mix(in srgb, var(--bitig-text) 5%, transparent);
+  border-color: color-mix(in srgb, var(--bitig-text) 15%, transparent);
 }
 
 .keybinding-row.recording-row {
-  background: rgba(125, 211, 252, 0.08);
+  background: color-mix(in srgb, var(--bitig-accent) 8%, transparent);
   border-color: var(--bitig-accent);
 }
 
@@ -1407,9 +2209,9 @@ body.pane-resizing-col * {
 
 .keybinding-conflict-badge {
   font-size: 11px;
-  color: #fca5a5;
-  background: rgba(239, 68, 68, 0.15);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: var(--bitig-danger);
+  background: color-mix(in srgb, var(--bitig-danger) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--bitig-danger) 30%, transparent);
   padding: 2px 6px;
   border-radius: 4px;
 }
@@ -1418,24 +2220,25 @@ body.pane-resizing-col * {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--bitig-border);
-  border-radius: 5px;
-  background: rgba(0, 0, 0, 0.35);
+  min-height: 26px;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
   color: var(--bitig-text);
-  font: 11px/1.2 monospace;
+  font: var(--fs-xs) / 1.2 var(--bitig-font-mono);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background var(--dur-fast) var(--ease-fast), border-color var(--dur-fast) var(--ease-fast);
 }
 
 .keybinding-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: var(--bitig-accent);
+  background: var(--bitig-surface-hover);
+  border-color: var(--bitig-border);
 }
 
 .keybinding-btn.recording {
   background: var(--bitig-accent);
-  color: #0f1117;
+  color: var(--bitig-on-accent);
   border-color: var(--bitig-accent);
   font-weight: bold;
   animation: keyRecordPulse 1.2s infinite ease-in-out;
@@ -1443,10 +2246,10 @@ body.pane-resizing-col * {
 
 @keyframes keyRecordPulse {
   0%, 100% {
-    box-shadow: 0 0 0 0 rgba(125, 211, 252, 0.5);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--bitig-accent) 50%, transparent);
   }
   50% {
-    box-shadow: 0 0 0 6px rgba(125, 211, 252, 0);
+    box-shadow: 0 0 0 6px transparent;
   }
 }
 
@@ -1475,7 +2278,7 @@ body.pane-resizing-col * {
 }
 
 .keybinding-reset-btn:hover {
-  background: rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, var(--bitig-text) 8%, transparent);
   color: var(--bitig-text);
 }
 
@@ -1483,247 +2286,75 @@ body.pane-resizing-col * {
    Evrensel Komut Paleti (Command Palette - Ctrl+Shift+P)
    ========================================================================== */
 
-.palette-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  padding-top: 12vh;
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(8px);
-  animation: fadeIn 0.15s ease-out;
-}
-
-.palette-backdrop.hidden {
-  display: none;
-}
-
+/* ==========================================================================
+   Komut Paleti (Ctrl+Shift+P) - tek giris noktasi
+   Onekler: ">" komut, "@" sekme, "#" betik, "~" tema, "!" profil
+   ========================================================================== */
 .palette-modal {
-  width: 90%;
-  max-width: 620px;
-  max-height: 480px;
-  display: flex;
-  flex-direction: column;
-  background: var(--bitig-panel-scrim);
-  backdrop-filter: blur(24px);
-  border: 1px solid var(--bitig-border);
-  border-radius: 12px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
-  overflow: hidden;
-  animation: scaleDownIn 0.15s ease-out;
+  max-height: min(70vh, 520px);
 }
 
-@keyframes scaleDownIn {
-  from {
-    opacity: 0;
-    transform: translateY(-8px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
+.palette-modal .bx-modal-body {
+  padding: 0;
+  gap: 0;
 }
 
-.palette-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px 16px;
-  border-bottom: 1px solid var(--bitig-border);
-  background: rgba(255, 255, 255, 0.02);
+.palette-scope {
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--r-xs);
+  background: var(--bitig-accent-soft);
+  font: 600 10.5px/20px var(--bitig-font-mono);
+  color: var(--bitig-accent);
+  white-space: nowrap;
 }
 
-.palette-search-icon {
-  display: flex;
-  align-items: center;
+.palette-modal .bx-list {
+  max-height: 420px;
+}
+
+.palette-shortcut {
+  display: inline-flex;
+  gap: 3px;
+}
+
+/* ==========================================================================
+   Gecmis Arama (Ctrl+R)
+   ========================================================================== */
+.history-modal .bx-modal-body {
+  padding: 0;
+  gap: 0;
+}
+
+.history-prompt {
+  font: 600 var(--fs-md) / 1 var(--bitig-font-mono);
   color: var(--bitig-accent);
 }
 
-.palette-input {
-  flex: 1;
-  height: 28px;
-  border: none;
-  background: transparent;
-  color: var(--bitig-text);
-  font: 14px/1 var(--bitig-font);
-  outline: none;
+.history-modal .bx-search-row input,
+.history-modal .bx-row-title {
+  font-family: var(--bitig-font-mono);
 }
 
-.palette-list {
-  flex: 1;
-  overflow-y: auto;
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+.history-modal .bx-search-row input {
+  font-size: var(--fs-md);
 }
 
-.palette-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 12px;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: all 0.1s;
+.history-modal .bx-list {
+  max-height: 360px;
 }
 
-.palette-item:hover,
-.palette-item.active {
-  background: rgba(125, 211, 252, 0.12);
-  border: 1px solid var(--bitig-accent);
-}
-
-.palette-item-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.palette-item-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--bitig-text);
-}
-
-.palette-item-subtitle {
-  font-size: 11px;
-  color: var(--bitig-text-dim);
-  white-space: nowrap;
+.history-cwd {
+  max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.palette-item-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 0 0 auto;
-}
-
-.palette-cat-badge {
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--bitig-text-dim);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.palette-shortcut {
-  font-size: 11px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  border: 1px solid var(--bitig-border);
-  background: rgba(0, 0, 0, 0.4);
-  color: var(--bitig-accent);
-  font-family: monospace;
-}
-
-.palette-empty {
-  padding: 24px;
-  text-align: center;
-  color: var(--bitig-text-dim);
-  font-size: 13px;
-}
-
 /* ==========================================================================
-   Bitig Betik — Parametrik Runbook / Snippet Yöneticisi (Ctrl+Shift+B)
+   Betik - parametrik komut sablonlari (Ctrl+Shift+B)
    ========================================================================== */
-
-.betik-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  background: rgba(0, 0, 0, 0.5);
-  backdrop-filter: blur(10px);
-  animation: fadeIn 0.15s ease-out;
-}
-
-.betik-backdrop.hidden {
-  display: none;
-}
-
-.betik-modal {
-  width: 90%;
-  max-width: 820px;
-  max-height: 85vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--bitig-panel-scrim);
-  backdrop-filter: blur(28px);
-  border: 1px solid var(--bitig-border);
-  border-radius: 12px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
-  overflow: hidden;
-  animation: scaleDownIn 0.18s ease-out;
-}
-
-.betik-content {
-  display: flex;
-  flex-direction: column;
-  padding: 20px 24px;
-  overflow-y: auto;
-  gap: 16px;
-}
-
-.betik-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--bitig-border);
-}
-
-.betik-title-wrap h2 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-  color: var(--bitig-text);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.betik-title {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 0;
-  font: 600 15px/1.2 var(--bitig-font);
-  color: var(--bitig-text);
-}
-
-.betik-title-icon {
-  display: inline-flex;
-  width: 16px;
-  height: 16px;
-  color: var(--bitig-accent);
-}
-
-.betik-badge {
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: var(--bitig-accent);
-  color: #0f1117;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
-.betik-subtitle {
-  margin: 4px 0 0 0;
-  font-size: 12px;
-  color: var(--bitig-text-dim);
+.betik-modal .bx-modal-body {
+  gap: 12px;
 }
 
 .betik-filter-bar {
@@ -1732,293 +2363,97 @@ body.pane-resizing-col * {
   gap: 10px;
 }
 
-.betik-search-input {
-  width: 100%;
-  height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--bitig-border);
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.35);
-  color: var(--bitig-text);
-  font: 13px/1 var(--bitig-font);
-  outline: none;
-  transition: border-color 0.15s;
-}
-
-.betik-search-input:focus {
-  border-color: var(--bitig-accent);
-}
-
 .betik-cat-pills {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
 }
 
 .betik-pill {
-  padding: 4px 10px;
+  height: 24px;
+  padding: 0 10px;
   border: 1px solid var(--bitig-border);
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.03);
+  border-radius: 999px;
+  background: transparent;
+  font: 500 var(--fs-sm) / 1 var(--bitig-font);
   color: var(--bitig-text-dim);
-  font-size: 11px;
   cursor: pointer;
-  transition: all 0.12s;
+  transition: background var(--dur-fast) var(--ease-fast), color var(--dur-fast) var(--ease-fast);
 }
 
-.betik-pill:hover,
+.betik-pill:hover {
+  background: var(--bitig-surface-hover);
+  color: var(--bitig-text);
+}
+
 .betik-pill.active {
-  background: var(--bitig-accent);
-  color: #0f1117;
-  border-color: var(--bitig-accent);
-  font-weight: 600;
+  border-color: var(--bitig-accent-line);
+  background: var(--bitig-accent-soft);
+  color: var(--bitig-accent);
 }
 
 .betik-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
-  gap: 12px;
-  max-height: 48vh;
-  overflow-y: auto;
-  padding-right: 4px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 8px;
 }
 
 .betik-card {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  padding: 12px 14px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--bitig-border);
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.15s;
   gap: 8px;
+  padding: 12px;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-fast), background var(--dur-fast) var(--ease-fast);
 }
 
-.betik-card:hover {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: var(--bitig-accent);
-  transform: translateY(-1px);
+.betik-card:hover,
+.betik-card:focus-visible {
+  border-color: var(--bitig-accent-line);
+  background: var(--bitig-surface-hover);
 }
 
 .betik-card-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
 }
 
 .betik-card-title {
   margin: 0;
-  font-size: 13px;
-  font-weight: 600;
+  font: 600 var(--fs-md) / 1.3 var(--bitig-font);
   color: var(--bitig-text);
-}
-
-.betik-card-cat {
-  font-size: 10px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--bitig-text-dim);
 }
 
 .betik-card-desc {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--fs-sm);
+  line-height: 1.45;
   color: var(--bitig-text-dim);
-  line-height: 1.3;
 }
 
-.betik-code-snippet {
+.betik-card .bx-code {
   padding: 6px 8px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.4);
-  font-family: monospace;
-  font-size: 11px;
-  color: var(--bitig-accent);
-  white-space: nowrap;
   overflow: hidden;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
   text-overflow: ellipsis;
-}
-
-.betik-card-footer {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.betik-btn-run {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  background: rgba(125, 211, 252, 0.15);
-  color: var(--bitig-accent);
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.12s;
-}
-
-.betik-btn-run:hover {
-  background: var(--bitig-accent);
-  color: #0f1117;
-}
-
-.betik-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px 16px;
-  border: none;
-  border-radius: var(--r-sm);
-  background: var(--bitig-accent-gradient);
-  color: #0b0e14;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--bitig-accent) 30%, transparent);
-  transition: filter 0.12s var(--ease-fast), transform 0.12s var(--ease-fast);
-}
-
-.betik-btn-primary:hover {
-  filter: brightness(1.06);
-  transform: translateY(-1px);
-}
-
-.betik-btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 8px 14px;
-  border: 1px solid var(--bitig-border);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--bitig-text);
-  font-size: 12px;
-  cursor: pointer;
-  transition: all 0.12s;
-}
-
-.betik-btn-secondary:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.betik-btn-back {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border: 1px solid var(--bitig-border);
-  border-radius: 6px;
-  background: transparent;
-  color: var(--bitig-text-dim);
-  font-size: 11px;
-  cursor: pointer;
-  transition: all 0.12s;
-}
-
-.betik-btn-back:hover {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--bitig-text);
-}
-
-/* Parametrik Form Stilleri */
-.betik-form-container {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
 }
 
 .betik-fields-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 12px;
 }
 
-.betik-field-group {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.betik-field-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--bitig-text-dim);
-}
-
-.betik-field-input {
-  height: 32px;
-  padding: 0 10px;
-  border: 1px solid var(--bitig-border);
-  border-radius: 5px;
-  background: rgba(0, 0, 0, 0.35);
-  color: var(--bitig-text);
-  font: 12px/1 var(--bitig-font-mono);
-  outline: none;
-  transition: border-color 0.15s;
-}
-
-.betik-field-input:focus {
-  border-color: var(--bitig-accent);
-}
-
-.betik-textarea {
-  height: auto;
-  padding: 8px 10px;
-  resize: vertical;
-}
-
-.betik-no-vars {
+.betik-note {
   margin: 0;
-  font-size: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--bitig-surface);
+  font-size: var(--fs-sm);
   color: var(--bitig-text-dim);
-  padding: 12px;
-  background: rgba(255, 255, 255, 0.02);
-  border-radius: 6px;
-}
-
-.betik-preview-section {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.betik-preview-label {
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--bitig-accent);
-}
-
-.betik-preview-box {
-  padding: 12px 14px;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, 0.6);
-  border: 1px solid rgba(125, 211, 252, 0.3);
-  color: #7dd3fc;
-  font-family: var(--bitig-font-mono);
-  font-size: 12px;
-  line-height: 1.4;
-  word-break: break-all;
-}
-
-.betik-actions-bar {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--bitig-border);
 }
 
 .betik-editor-form {
@@ -2027,193 +2462,172 @@ body.pane-resizing-col * {
   gap: 12px;
 }
 
-.betik-empty {
-  padding: 32px;
-  text-align: center;
-  color: var(--bitig-text-dim);
-  font-size: 13px;
-  grid-column: 1 / -1;
+.betik-editor-row {
+  display: grid;
+  grid-template-columns: 1fr 200px;
+  gap: 12px;
 }
 
 /* ==========================================================================
-   In-Terminal Interactive History Search Modal (Ctrl+R)
+   Bilge - yapay zeka asistani (Ctrl+I)
    ========================================================================== */
-
-.history-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  padding-top: 15vh;
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(8px);
-  animation: fadeIn 0.12s ease-out;
+.bilge-modal .bx-input {
+  height: 38px;
+  font-size: var(--fs-lg);
 }
 
-.history-backdrop.hidden {
-  display: none;
+.bilge-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.history-modal {
-  width: 90%;
-  max-width: 580px;
-  max-height: 420px;
+.bilge-error {
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--bitig-danger) 35%, transparent);
+  border-radius: var(--r-sm);
+  background: color-mix(in srgb, var(--bitig-danger) 10%, transparent);
+  font-size: var(--fs-sm);
+  line-height: 1.45;
+  color: var(--bitig-danger);
+  white-space: pre-wrap;
+}
+
+.bilge-preview {
   display: flex;
   flex-direction: column;
-  background: var(--bitig-panel-scrim);
-  backdrop-filter: blur(24px);
-  border: 1px solid var(--bitig-border);
-  border-radius: 10px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6);
-  overflow: hidden;
-  animation: scaleDownIn 0.15s ease-out;
+  gap: 8px;
 }
 
-.history-header {
+.bilge-preview .bx-code {
+  color: var(--bitig-accent);
+}
+
+.bilge-explanation {
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--bitig-text-dim);
+  user-select: text;
+}
+
+/* ==========================================================================
+   Otag - calisma alanlari (Ctrl+Shift+O)
+   ========================================================================== */
+.otag-modal .bx-modal-body {
+  padding: 0;
+  gap: 0;
+}
+
+.otag-save {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr auto;
+  gap: 8px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--bitig-border);
+}
+
+.otag-toolbar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--bitig-border);
-  background: rgba(255, 255, 255, 0.02);
+  gap: 10px;
+  padding: 12px 18px 4px;
 }
 
-.history-prefix {
-  font: bold 12px/1 var(--bitig-font-mono);
-  color: var(--bitig-accent);
-  background: rgba(125, 211, 252, 0.12);
-  padding: 3px 6px;
-  border-radius: 4px;
-}
-
-.history-input {
-  flex: 1;
-  height: 26px;
-  border: none;
-  background: transparent;
-  color: var(--bitig-text);
-  font: 13px/1 var(--bitig-font-mono);
-  outline: none;
-}
-
-.history-list {
-  flex: 1;
-  overflow-y: auto;
-  padding: 6px;
+.otag-list {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  min-height: 150px;
+  max-height: 380px;
+  padding: 6px 12px 12px;
+  overflow-y: auto;
 }
 
-.history-item {
+.otag-list .bx-row {
+  min-height: 52px;
+  padding: 8px 10px 8px 12px;
+}
+
+.otag-row-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 7px 10px;
-  border-radius: 5px;
-  cursor: pointer;
-  transition: all 0.1s;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-fast);
 }
 
-.history-item:hover,
-.history-item.active {
-  background: rgba(125, 211, 252, 0.12);
-  border: 1px solid var(--bitig-accent);
+.otag-list .bx-row:hover .otag-row-actions,
+.otag-list .bx-row.is-active .otag-row-actions,
+.otag-row-actions:focus-within {
+  opacity: 1;
 }
 
-.history-item-cmd {
-  font: 12px/1.3 var(--bitig-font-mono);
-  color: var(--bitig-text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.history-item-meta {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: 0 0 auto;
-}
-
-.history-badge-count {
-  font-size: 10px;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--bitig-text-dim);
-  font-weight: 600;
-}
-
-.history-badge-dur {
-  font-size: 10px;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: rgba(125, 211, 252, 0.15);
-  color: var(--bitig-accent);
-  font-family: monospace;
-}
-
-.history-item-time {
-  font-size: 10px;
-  color: var(--bitig-text-dim);
-}
-
-.history-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 12px;
-  border-top: 1px solid var(--bitig-border);
-  background: rgba(0, 0, 0, 0.2);
-}
-
-.history-hint {
+.otag-path {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 10px;
+  gap: 6px;
+  font-family: var(--bitig-font-mono);
+}
+
+.otag-path .bitig-icon {
+  width: 12px;
+  height: 12px;
+}
+
+/* ==========================================================================
+   Onay penceresi (sekme kapatma vb.)
+   ========================================================================== */
+.confirm-modal .bx-modal-body {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px 20px 16px;
+}
+
+.confirm-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  border-radius: var(--r-md);
+}
+
+.confirm-icon .bitig-icon {
+  width: 17px;
+  height: 17px;
+}
+
+.confirm-icon.danger {
+  background: color-mix(in srgb, var(--bitig-danger) 14%, transparent);
+  color: var(--bitig-danger);
+}
+
+.confirm-icon.warning {
+  background: color-mix(in srgb, var(--bitig-warning) 14%, transparent);
+  color: var(--bitig-warning);
+}
+
+.confirm-text h2 {
+  margin: 2px 0 6px;
+  font: 600 var(--fs-lg) / 1.3 var(--bitig-font-mono);
+  color: var(--bitig-text);
+}
+
+.confirm-text p {
+  margin: 0;
+  font-size: var(--fs-md);
+  line-height: 1.5;
   color: var(--bitig-text-dim);
 }
 
-.history-hint kbd {
-  padding: 1px 5px;
-  border: 1px solid var(--bitig-border);
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.3);
-  font: 500 9.5px/1.5 var(--bitig-font-mono);
-  color: var(--bitig-text-dim);
-}
-
-.history-hint span + kbd {
-  margin-left: 4px;
-}
-
-.history-clear-btn {
-  padding: 2px 8px;
-  border: 1px solid var(--bitig-border);
-  border-radius: 4px;
-  background: transparent;
-  color: var(--bitig-text-dim);
-  font-size: 10px;
-  cursor: pointer;
-  transition: all 0.12s;
-}
-
-.history-clear-btn:hover {
-  background: rgba(239, 68, 68, 0.15);
-  color: #f87171;
-  border-color: rgba(239, 68, 68, 0.4);
-}
-
-.history-empty {
-  padding: 24px;
-  text-align: center;
-  color: var(--bitig-text-dim);
-  font-size: 12px;
+.confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 20px 18px;
 }
 
 /* ==========================================================================
@@ -2234,19 +2648,19 @@ body.pane-resizing-col * {
   gap: 4px;
   padding: 1px 6px;
   border-radius: 10px;
-  background: rgba(34, 197, 94, 0.15);
-  border: 1px solid rgba(34, 197, 94, 0.4);
-  color: #4ade80;
+  background: color-mix(in srgb, var(--bitig-success) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--bitig-success) 40%, transparent);
+  color: var(--bitig-success);
   font: bold 10px/1.2 monospace;
   cursor: pointer;
   transition: all 0.15s;
 }
 
 .tab-port-badge:hover {
-  background: rgba(34, 197, 94, 0.3);
-  border-color: #4ade80;
+  background: color-mix(in srgb, var(--bitig-success) 30%, transparent);
+  border-color: var(--bitig-success);
   transform: scale(1.05);
-  box-shadow: 0 0 8px rgba(74, 222, 128, 0.4);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--bitig-success) 40%, transparent);
 }
 
 .tab-port-dot {
@@ -2254,8 +2668,8 @@ body.pane-resizing-col * {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #22c55e;
-  box-shadow: 0 0 6px #22c55e;
+  background: var(--bitig-success);
+  box-shadow: 0 0 6px var(--bitig-success);
   animation: livePortPulse 2s infinite ease-in-out;
 }
 
@@ -2284,14 +2698,11 @@ body.broadcast-active::before {
   content: '';
   position: fixed;
   inset: 0;
-  border: 3px solid hsl(0, 90%, 55%);
-  border-radius: 10px;
+  border: 2px solid var(--bitig-danger);
   pointer-events: none;
   z-index: 9999;
-  animation: broadcast-pulse 1.4s ease-in-out infinite;
-  box-shadow:
-    0 0 18px hsl(0, 90%, 55%),
-    inset 0 0 18px hsla(0, 90%, 55%, 0.15);
+  animation: broadcast-pulse 1.8s ease-in-out infinite;
+  box-shadow: inset 0 0 24px color-mix(in srgb, var(--bitig-danger) 18%, transparent);
 }
 
 @keyframes broadcast-pulse {
@@ -2309,14 +2720,12 @@ body.broadcast-active::before {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 18px;
-  border-radius: 0 0 10px 10px;
-  background: hsl(0, 85%, 38%);
+  padding: 6px 16px;
+  border-radius: 0 0 var(--r-md) var(--r-md);
+  background: var(--bitig-danger);
   color: #fff;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  box-shadow: 0 4px 20px hsla(0, 90%, 40%, 0.6);
+  font: 600 var(--fs-sm) / 1.2 var(--bitig-font);
+  box-shadow: var(--shadow-md);
   transition: top 0.3s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
   white-space: nowrap;
@@ -2342,255 +2751,6 @@ body.quake-mode #titlebar {
   border-radius: 0;
 }
 
-/* ============================================================
-   BITIG BILGE (AI ASSISTANT - CTRL+I) - v0.9.8
-   ============================================================ */
-
-.bilge-backdrop {
-  position: absolute;
-  inset: 0;
-  background: hsla(220, 25%, 6%, 0.65);
-  backdrop-filter: blur(8px);
-  z-index: 1000;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 12vh;
-  animation: bilge-fade-in 0.18s ease-out;
-}
-
-.bilge-backdrop.hidden,
-.bilge-error-banner.hidden,
-.bilge-preview.hidden,
-.bilge-btn.hidden {
-  display: none !important;
-}
-
-@keyframes bilge-fade-in {
-  from { opacity: 0; transform: translateY(-8px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-.bilge-modal {
-  width: 90%;
-  max-width: 640px;
-  background: var(--bitig-bg);
-  border: 1px solid var(--bitig-border);
-  border-radius: 12px;
-  box-shadow:
-    0 16px 48px hsla(0, 0%, 0%, 0.5),
-    0 0 0 1px color-mix(in srgb, var(--bitig-accent) 15%, transparent);
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.bilge-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 16px;
-  background: hsla(220, 20%, 10%, 0.5);
-  border-bottom: 1px solid var(--bitig-border);
-}
-
-.bilge-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.bilge-icon {
-  display: inline-flex;
-  width: 15px;
-  height: 15px;
-  color: var(--bitig-accent);
-}
-
-.bilge-title {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  color: var(--bitig-text);
-}
-
-.bilge-header-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.bilge-close-btn {
-  background: transparent;
-  border: none;
-  color: var(--bitig-text-dim);
-  font-size: 13px;
-  cursor: pointer;
-  padding: 3px 6px;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.15s;
-}
-
-.bilge-close-btn:hover {
-  background: hsla(0, 80%, 50%, 0.15);
-  color: #f87171;
-}
-
-.bilge-status-badge {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 3px 8px;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--bitig-accent) 15%, transparent);
-  color: var(--bitig-accent);
-  border: 1px solid color-mix(in srgb, var(--bitig-accent) 30%, transparent);
-}
-
-.bilge-status-badge.disabled {
-  background: hsla(220, 10%, 50%, 0.15);
-  color: var(--bitig-text-dim);
-  border-color: var(--bitig-border);
-}
-
-.bilge-status-badge.loading {
-  background: hsla(45, 90%, 50%, 0.15);
-  color: #fcd34d;
-  border-color: hsla(45, 90%, 50%, 0.3);
-  animation: bilge-badge-pulse 1s infinite alternate;
-}
-
-@keyframes bilge-badge-pulse {
-  from { opacity: 0.6; }
-  to   { opacity: 1; }
-}
-
-.bilge-input-row {
-  padding: 14px 16px;
-}
-
-.bilge-input {
-  width: 100%;
-  padding: 10px 14px;
-  background: hsla(220, 25%, 8%, 0.7);
-  border: 1px solid var(--bitig-border);
-  border-radius: 8px;
-  color: var(--bitig-text);
-  font-size: 14px;
-  outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.bilge-input:focus {
-  border-color: var(--bitig-accent);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--bitig-accent) 20%, transparent);
-}
-
-.bilge-input:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.bilge-error-banner {
-  margin: 0 16px 12px 16px;
-  padding: 8px 12px;
-  background: hsla(0, 80%, 45%, 0.15);
-  border: 1px solid hsla(0, 80%, 45%, 0.3);
-  border-radius: 6px;
-  color: #fca5a5;
-  font-size: 12px;
-  line-height: 1.45;
-  white-space: pre-wrap;
-}
-
-.bilge-preview {
-  margin: 0 16px 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.bilge-command-box {
-  background: hsla(220, 30%, 6%, 0.9);
-  border: 1px solid hsla(190, 80%, 45%, 0.3);
-  border-radius: 8px;
-  padding: 12px 14px;
-  box-shadow: inset 0 2px 8px hsla(0, 0%, 0%, 0.4);
-}
-
-.bilge-command-code {
-  font-family: var(--bitig-font-mono);
-  font-size: 13px;
-  color: var(--bitig-accent);
-  word-break: break-all;
-  white-space: pre-wrap;
-  user-select: text;
-}
-
-.bilge-explanation {
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--bitig-text-dim);
-  padding: 0 4px;
-  user-select: text;
-}
-
-.bilge-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 16px;
-  background: hsla(220, 20%, 10%, 0.4);
-  border-top: 1px solid var(--bitig-border);
-}
-
-.bilge-hint {
-  font-size: 11px;
-  color: var(--bitig-text-dim);
-}
-
-.bilge-actions {
-  display: flex;
-  gap: 8px;
-}
-
-.bilge-btn {
-  padding: 6px 14px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  border: none;
-  transition: all 0.15s ease;
-}
-
-.bilge-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.bilge-btn-primary {
-  background: var(--bitig-accent-gradient);
-  color: #0b0e14;
-  box-shadow: 0 4px 14px color-mix(in srgb, var(--bitig-accent) 30%, transparent);
-}
-
-.bilge-btn-primary:hover {
-  filter: brightness(1.06);
-}
-
-.bilge-btn-secondary {
-  background: hsla(220, 15%, 20%, 0.6);
-  color: var(--bitig-text);
-  border: 1px solid var(--bitig-border);
-}
-
-.bilge-btn-secondary:hover {
-  background: hsla(220, 15%, 25%, 0.8);
-}
-
 .ai-test-result {
   font-size: 12px;
   margin-left: 10px;
@@ -2598,9 +2758,9 @@ body.quake-mode #titlebar {
   align-items: center;
 }
 
-.ai-test-result.loading { color: #fcd34d; }
-.ai-test-result.success { color: #86efac; font-weight: 600; }
-.ai-test-result.error   { color: #fca5a5; }
+.ai-test-result.loading { color: var(--bitig-warning); }
+.ai-test-result.success { color: var(--bitig-success); font-weight: 600; }
+.ai-test-result.error   { color: var(--bitig-danger); }
 
 /* ==========================================================================
    Bitig v1.0.0-rc: Context Menu (Sag Tik Menusu)
@@ -2608,43 +2768,43 @@ body.quake-mode #titlebar {
 .bitig-context-menu {
   position: fixed;
   z-index: 10000;
-  min-width: 190px;
-  background: var(--bitig-panel-scrim);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid var(--bitig-border);
-  border-radius: 8px;
-  padding: 5px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  animation: fadeIn 0.12s ease-out;
-}
-
-.bitig-context-menu.hidden {
-  display: none;
+  gap: 1px;
+  min-width: 220px;
+  padding: 5px;
+  border: 1px solid var(--bitig-border);
+  border-radius: var(--r-md);
+  background: var(--bitig-surface-raised);
+  box-shadow: var(--shadow-md);
+  animation: bx-rise var(--dur-fast) var(--ease);
 }
 
 .bitig-context-menu-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 16px;
   width: 100%;
-  padding: 6px 10px;
-  background: transparent;
+  height: 28px;
+  padding: 0 8px;
   border: none;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
+  background: transparent;
   color: var(--bitig-text);
-  font: 12px/1.2 var(--bitig-font);
-  cursor: pointer;
+  font: var(--fs-md) / 1 var(--bitig-font);
   text-align: left;
-  transition: all 0.1s ease;
+  cursor: pointer;
 }
 
-.bitig-context-menu-item:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
-  color: var(--bitig-accent);
+.bitig-context-menu-item:focus {
+  outline: none;
+}
+
+.bitig-context-menu-item:hover:not(:disabled),
+.bitig-context-menu-item:focus-visible,
+.bitig-context-menu-item:focus:not(:disabled) {
+  background: var(--bitig-accent-soft);
 }
 
 .bitig-context-menu-item:disabled {
@@ -2655,7 +2815,7 @@ body.quake-mode #titlebar {
 .context-menu-left {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
 }
 
 .context-menu-icon {
@@ -2663,15 +2823,22 @@ body.quake-mode #titlebar {
   align-items: center;
   width: 14px;
   height: 14px;
-  opacity: 0.7;
+  color: var(--bitig-text-dim);
+}
+
+.context-menu-icon .bitig-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.bitig-context-menu-item:hover:not(:disabled) .context-menu-icon,
+.bitig-context-menu-item:focus:not(:disabled) .context-menu-icon {
+  color: var(--bitig-accent);
 }
 
 .context-menu-shortcut {
-  font-size: 10px;
   color: var(--bitig-text-dim);
-  background: rgba(0, 0, 0, 0.3);
-  padding: 2px 5px;
-  border-radius: 4px;
+  font: var(--fs-xs) / 1 var(--bitig-font-mono);
 }
 
 .bitig-context-menu-separator {
@@ -2681,143 +2848,27 @@ body.quake-mode #titlebar {
 }
 
 /* ==========================================================================
-   Bitig v1.0.0-rc: Confirm Modal (Kapanis Onay Uyarisi)
-   ========================================================================== */
-.bitig-confirm-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 10001;
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: fadeIn 0.15s ease-out;
-}
-
-.bitig-confirm-overlay.hidden {
-  display: none;
-}
-
-.bitig-confirm-card {
-  width: 90%;
-  max-width: 420px;
-  background: var(--bitig-panel-scrim);
-  border: 1px solid var(--bitig-border);
-  border-radius: 12px;
-  padding: 20px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  animation: scaleDownIn 0.16s ease-out;
-}
-
-.bitig-confirm-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.bitig-confirm-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.bitig-confirm-icon.danger {
-  background: rgba(244, 112, 103, 0.15);
-  color: var(--bitig-danger);
-}
-
-.bitig-confirm-icon.warning {
-  background: rgba(251, 191, 36, 0.15);
-  color: #fbbf24;
-}
-
-.bitig-confirm-title {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--bitig-text);
-}
-
-.bitig-confirm-message {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.5;
-  color: var(--bitig-text-dim);
-}
-
-.bitig-confirm-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 4px;
-}
-
-.bitig-confirm-btn {
-  padding: 7px 16px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  border: 1px solid transparent;
-  transition: all 0.15s ease;
-}
-
-.bitig-confirm-btn.cancel {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: var(--bitig-border);
-  color: var(--bitig-text);
-}
-
-.bitig-confirm-btn.cancel:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.bitig-confirm-btn.danger {
-  background: var(--bitig-danger);
-  color: #ffffff;
-}
-
-.bitig-confirm-btn.danger:hover {
-  filter: brightness(1.1);
-}
-
-.bitig-confirm-btn.primary {
-  background: var(--bitig-accent-gradient);
-  color: #0b0e14;
-}
-
-/* ==========================================================================
-   Bitig v1.0.0-rc: Status Bar (Alt Durum Cubugu)
+   Durum cubugu
+   Sol: profil · cwd · git | Orta: portlar, yayin | Sag: son komut, pane,
+   guncelleme, eklentiler, Bilge. Ogeler sakin; renk yalnizca anlam tasir
+   (basari/hata/kirli/yayin).
    ========================================================================== */
 .bitig-status-bar {
   position: relative;
   z-index: 10;
-  height: 26px;
-  min-height: 26px;
-  background: var(--bitig-titlebar-bg);
-  border-top: 1px solid var(--bitig-border);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 12px;
-  font: 11px/1 var(--bitig-font);
+  gap: 12px;
+  height: 24px;
+  min-height: 24px;
+  padding: 0 6px;
+  border-top: 1px solid var(--bitig-border);
+  background: var(--bitig-titlebar-bg);
   color: var(--bitig-text-dim);
+  font: var(--fs-xs) / 1 var(--bitig-font);
   user-select: none;
   overflow: hidden;
-  letter-spacing: 0.01em;
-}
-
-.bitig-status-bar.hidden {
-  display: none;
 }
 
 .status-bar-left,
@@ -2825,103 +2876,187 @@ body.quake-mode #titlebar {
 .status-bar-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 2px;
+  min-width: 0;
+}
+
+.status-bar-left {
+  flex: 1 1 0;
+}
+
+.status-bar-right {
+  flex: 1 1 0;
+  justify-content: flex-end;
 }
 
 .status-bar-item {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: transparent;
+  height: 20px;
+  min-width: 0;
+  padding: 0 6px;
   border: none;
-  color: var(--bitig-text-dim);
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: inherit;
   font: inherit;
+  white-space: nowrap;
   cursor: default;
 }
 
-.status-profile-dot {
-  width: 7px;
-  height: 7px;
+button.status-bar-item {
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-fast), color var(--dur-fast) var(--ease-fast);
+}
+
+button.status-bar-item:hover {
+  background: var(--bitig-surface-hover);
+  color: var(--bitig-text);
+}
+
+.status-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+}
+
+.status-icon .bitig-icon {
+  width: 12px;
+  height: 12px;
+}
+
+.status-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.status-profile {
+  color: var(--bitig-text);
+}
+
+.status-profile-icon {
+  color: var(--status-profile-color, var(--bitig-accent));
+}
+
+/* Yollar ve dal adlari mono: tasarim dilindeki "teknik bilgi = mono" kurali. */
+.status-cwd .status-text,
+.status-git .status-text,
+.status-last .status-text,
+.status-pane .status-text {
+  font-family: var(--bitig-font-mono);
+  font-size: calc(var(--fs-xs) - 0.5px);
+}
+
+.status-cwd {
+  max-width: 340px;
+}
+
+.status-git {
+  max-width: 220px;
+}
+
+.status-git-dirty {
+  display: none;
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--bitig-accent);
+  background: var(--bitig-warning);
+}
+
+.status-git.is-dirty .status-git-dirty {
+  display: inline-block;
+}
+
+.status-git-sync:empty {
+  display: none;
+}
+
+.status-last[data-result='success'] .status-icon {
+  color: var(--bitig-success);
+}
+
+.status-last[data-result='error'] {
+  color: var(--bitig-danger);
 }
 
 .status-bar-ports {
   display: flex;
   align-items: center;
-  gap: 6px;
-}
-
-.status-bar-ports.hidden {
-  display: none;
+  gap: 4px;
 }
 
 .status-port-badge {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 7px;
-  border-radius: 10px;
-  background: rgba(126, 231, 135, 0.12);
-  border: 1px solid rgba(126, 231, 135, 0.3);
-  color: #7ee787;
-  font: 10px/1 var(--bitig-font-mono);
-  font-weight: 600;
+  height: 18px;
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--bitig-success) 30%, transparent);
+  border-radius: var(--r-pill, 999px);
+  background: color-mix(in srgb, var(--bitig-success) 10%, transparent);
+  color: var(--bitig-success);
+  font: 600 calc(var(--fs-xs) - 0.5px) / 1 var(--bitig-font-mono);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background var(--dur-fast) var(--ease-fast);
 }
 
 .status-port-badge:hover {
-  background: rgba(126, 231, 135, 0.25);
-  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--bitig-success) 22%, transparent);
 }
 
 .status-port-dot {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #7ee787;
-  box-shadow: 0 0 6px #7ee787;
+  background: var(--bitig-success);
 }
 
-.status-bar-broadcast {
-  cursor: pointer;
-  background: rgba(244, 112, 103, 0.15);
-  border: 1px solid rgba(244, 112, 103, 0.4);
+.status-broadcast {
+  background: color-mix(in srgb, var(--bitig-danger) 14%, transparent);
   color: var(--bitig-danger);
   font-weight: 600;
-  transition: all 0.15s ease;
 }
 
-.status-bar-broadcast:hover {
-  background: rgba(244, 112, 103, 0.3);
+button.status-broadcast:hover {
+  background: color-mix(in srgb, var(--bitig-danger) 24%, transparent);
+  color: var(--bitig-danger);
 }
 
 .status-broadcast-dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: var(--bitig-danger);
-  animation: pulse 1.2s infinite ease-in-out;
+  background: currentColor;
+  animation: pulse 1.2s ease-in-out infinite;
 }
 
-.status-bar-bilge {
-  cursor: pointer;
-  background: rgba(125, 211, 252, 0.1);
-  border: 1px solid rgba(125, 211, 252, 0.25);
-  color: var(--bitig-accent);
+.status-update {
+  background: color-mix(in srgb, var(--bitig-success) 14%, transparent);
+  color: var(--bitig-success);
   font-weight: 600;
-  transition: all 0.15s ease;
 }
 
-.status-bar-bilge:hover {
-  background: rgba(125, 211, 252, 0.25);
+button.status-update:hover {
+  background: color-mix(in srgb, var(--bitig-success) 24%, transparent);
+  color: var(--bitig-success);
+}
+
+.status-bar-plugins {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.status-bilge .status-icon {
+  color: var(--bitig-accent);
 }
 
 .tab-title-input {
-  background: rgba(0, 0, 0, 0.5);
+  background: var(--bitig-surface-sunken);
   border: 1px solid var(--bitig-accent);
   border-radius: 4px;
   color: var(--bitig-text);
@@ -2960,15 +3095,15 @@ body.quake-mode #titlebar {
   align-items: center;
   justify-content: space-between;
   padding: 12px 14px;
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--bitig-text) 3%, transparent);
   border: 1px solid var(--bitig-border);
   border-radius: 8px;
   transition: all 0.15s ease;
 }
 
 .plugin-card:hover {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(125, 211, 252, 0.3);
+  background: color-mix(in srgb, var(--bitig-text) 5%, transparent);
+  border-color: color-mix(in srgb, var(--bitig-accent) 30%, transparent);
 }
 
 .plugin-card.disabled {
@@ -2997,7 +3132,7 @@ body.quake-mode #titlebar {
   font-size: 10px;
   padding: 1px 5px;
   border-radius: 4px;
-  background: rgba(125, 211, 252, 0.15);
+  background: color-mix(in srgb, var(--bitig-accent) 15%, transparent);
   color: var(--bitig-accent);
   font-weight: 600;
 }
@@ -3026,7 +3161,7 @@ body.quake-mode #titlebar {
   font-size: 10px;
   padding: 1px 6px;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.07);
+  background: color-mix(in srgb, var(--bitig-text) 7%, transparent);
   border: 1px solid var(--bitig-border);
   color: var(--bitig-text);
   text-transform: uppercase;
@@ -3038,29 +3173,6 @@ body.quake-mode #titlebar {
   font-weight: 600;
 }
 
-.status-bar-plugins {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.status-plugin-widget {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.04);
-  font-size: 11px;
-  font-weight: 500;
-  cursor: default;
-  transition: all 0.15s ease;
-  user-select: none;
-}
-
-.status-plugin-widget:hover {
-  background: rgba(255, 255, 255, 0.08);
-}
 
 
 
@@ -3120,23 +3232,6 @@ body.quake-mode #titlebar {
   height: 13px;
 }
 
-.status-bilge-icon {
-  display: inline-flex;
-  width: 12px;
-  height: 12px;
-}
-
-.status-bar-pane #status-pane-text {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.status-bar-pane .bitig-icon {
-  width: 11px;
-  height: 11px;
-}
-
 /* Broadcast banner: emoji nokta yerine nabiz atan gercek bir gosterge. */
 .broadcast-dot {
   width: 7px;
@@ -3144,19 +3239,19 @@ body.quake-mode #titlebar {
   flex: 0 0 auto;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7);
+  box-shadow: 0 0 0 0 color-mix(in srgb, var(--bitig-text) 70%, transparent);
   animation: broadcast-dot-pulse 1.4s ease-out infinite;
 }
 
 @keyframes broadcast-dot-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.65);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--bitig-text) 65%, transparent);
   }
   70% {
-    box-shadow: 0 0 0 6px rgba(255, 255, 255, 0);
+    box-shadow: 0 0 0 6px transparent;
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+    box-shadow: 0 0 0 0 transparent;
   }
 }
 
@@ -3166,928 +3261,151 @@ body.quake-mode #titlebar {
 
 /* 1. Terminal Drag & Drop Highlight */
 .pane-leaf.pane-drag-over {
-  outline: 2px dashed var(--bitig-accent, #38bdf8) !important;
+  outline: 2px dashed var(--bitig-accent) !important;
   outline-offset: -3px;
-  background: rgba(56, 189, 248, 0.08) !important;
-  box-shadow: inset 0 0 24px rgba(56, 189, 248, 0.3);
+  background: color-mix(in srgb, var(--bitig-accent) 8%, transparent) !important;
+  box-shadow: inset 0 0 24px color-mix(in srgb, var(--bitig-accent) 30%, transparent);
   transition: all 0.15s ease;
 }
 
-/* 2. SearchBar Enhancements */
-.search-input-error {
-  border-color: #f87171 !important;
-  box-shadow: 0 0 10px rgba(248, 113, 113, 0.45) !important;
-}
-
-.search-count-error {
-  color: #f87171 !important;
-  font-weight: 600;
-}
-
-.search-btn.active {
-  background: rgba(56, 189, 248, 0.25) !important;
-  color: #7dd3fc !important;
-  border-color: #38bdf8 !important;
-}
-
-/* 3. Status Bar Update Badge */
-.status-bar-update {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  border-radius: 9999px;
-  background: rgba(34, 197, 94, 0.16);
-  border: 1px solid rgba(34, 197, 94, 0.45);
-  color: #4ade80;
-  font-size: 11px;
-  font-weight: 600;
-  cursor: pointer;
-  animation: update-badge-pulse 2s infinite ease-in-out;
-  transition: all 0.15s ease;
-}
-
-.status-bar-update:hover {
-  background: rgba(34, 197, 94, 0.3);
-  border-color: #4ade80;
-  transform: scale(1.04);
-}
-
-.status-update-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #4ade80;
-  box-shadow: 0 0 8px #4ade80;
-}
-
-@keyframes update-badge-pulse {
-  0%, 100% { opacity: 0.85; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.03); }
-}
 
 /* ==========================================================================
-   4. Otağ (Workspace Manager - Ctrl+Shift+O) Modal
+   Ayarlar > Hakkinda
    ========================================================================== */
-
-.otag-backdrop {
-  position: absolute;
-  inset: 0;
-  z-index: 1100;
+.about-hero {
   display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 24px;
-  background: rgba(4, 8, 16, 0.7);
-  backdrop-filter: blur(16px);
-  animation: fadeIn 0.18s ease-out;
-  transform: translateZ(0);
-  will-change: transform, opacity;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 16px;
 }
 
-.otag-backdrop.hidden {
+.about-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--bitig-accent-line);
+  border-radius: var(--r-lg);
+  background: var(--bitig-accent-soft);
+  color: var(--bitig-accent);
+}
+
+.about-logo .bitig-icon {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.6;
+}
+
+.about-hero-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.about-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.about-name {
+  font: 700 18px/1.1 var(--bitig-font-mono);
+  color: var(--bitig-text);
+}
+
+.about-version:empty {
   display: none;
 }
 
-.otag-modal {
-  width: 100%;
-  max-width: 740px;
-  max-height: 85vh;
-  display: flex;
-  flex-direction: column;
-  background: #0f172a;
-  backdrop-filter: blur(32px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 16px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8), 0 0 1px 1px rgba(56, 189, 248, 0.2);
-  overflow: hidden;
-  animation: scaleDownIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+.about-tagline {
+  margin: 0;
+  color: var(--bitig-text);
+  font-size: var(--fs-md);
 }
 
-/* Otağ Header */
-.otag-header {
+.about-origin {
+  margin: 0;
+  color: var(--bitig-accent-2);
+  font-size: var(--fs-sm);
+}
+
+.about-card {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 16px 20px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 100%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--bitig-border);
+  border-radius: var(--r-md);
+  background: var(--bitig-surface);
+  color: var(--bitig-text);
+  font: inherit;
+  text-align: left;
 }
 
-.otag-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.otag-icon-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.25) 0%, rgba(14, 165, 233, 0.08) 100%);
-  border: 1px solid rgba(56, 189, 248, 0.35);
-  color: #38bdf8;
-  box-shadow: 0 0 15px rgba(56, 189, 248, 0.2);
-}
-
-.otag-icon-badge .bitig-icon {
-  width: 20px;
-  height: 20px;
-}
-
-.otag-title-col {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.otag-title-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.otag-title {
-  font-size: 16px;
-  font-weight: 700;
-  color: #f8fafc;
-  letter-spacing: -0.01em;
-}
-
-.otag-version-badge {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 1px 7px;
-  border-radius: 9999px;
-  background: rgba(56, 189, 248, 0.15);
-  border: 1px solid rgba(56, 189, 248, 0.3);
-  color: #7dd3fc;
-}
-
-.otag-subtitle {
-  font-size: 12px;
-  color: #94a3b8;
-}
-
-.otag-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.otag-kbd-hint {
-  font-size: 11px;
-  font-weight: 600;
-  color: #64748b;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  padding: 2px 7px;
-  border-radius: 5px;
-}
-
-.otag-close-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: none;
-  background: transparent;
-  color: #94a3b8;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.otag-close-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: #f8fafc;
-}
-
-/* Otağ Save Floating Card */
-.otag-save-card {
-  margin: 14px 20px 0;
-  padding: 14px 16px;
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.06) 0%, rgba(15, 23, 42, 0.6) 100%);
-  border: 1px solid rgba(56, 189, 248, 0.25);
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
-}
-
-.otag-save-card-header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.about-updater {
+  position: relative;
+  flex-wrap: wrap;
   margin-bottom: 10px;
 }
 
-.otag-save-indicator {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #38bdf8;
-  box-shadow: 0 0 8px #38bdf8;
-}
-
-.otag-save-title {
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #7dd3fc;
-}
-
-.otag-save-grid {
-  display: grid;
-  grid-template-columns: 1.4fr 1.1fr auto;
-  gap: 10px;
-  align-items: center;
-  width: 100%;
-}
-
-.otag-name-wrap {
-  width: 100%;
-  min-width: 0;
-}
-
-.otag-desc-wrap {
-  width: 100%;
-  min-width: 0;
-}
-
-.otag-input-wrap {
-  position: relative;
+.about-card-text {
   display: flex;
-  align-items: center;
-  width: 100%;
-  min-width: 0;
-}
-
-.otag-input-icon {
-  position: absolute;
-  left: 10px;
-  color: #64748b;
-  pointer-events: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.otag-input-icon .bitig-icon {
-  width: 14px !important;
-  height: 14px !important;
-  min-width: 14px !important;
-  min-height: 14px !important;
-  max-width: 14px !important;
-  max-height: 14px !important;
-  flex-shrink: 0 !important;
-}
-
-.otag-input {
-  width: 100%;
-  height: 36px;
-  padding: 0 12px 0 32px;
-  background: rgba(0, 0, 0, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
-  color: #f8fafc;
-  font-size: 13px;
-  outline: none;
-  transition: all 0.15s ease;
-  box-sizing: border-box;
-}
-
-.otag-input:focus {
-  border-color: #38bdf8;
-  background: rgba(0, 0, 0, 0.65);
-  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
-}
-
-.otag-save-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 16px;
-  background: var(--bitig-accent, #38bdf8);
-  color: #0f172a;
-  border: none;
-  font-size: 13px;
-  font-weight: 600;
-  border-radius: 8px;
-  cursor: pointer;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.35);
-  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.otag-save-btn:hover {
-  background: #7dd3fc;
-  box-shadow: 0 0 16px rgba(56, 189, 248, 0.5);
-  transform: translateY(-1px);
-}
-
-.otag-btn-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.otag-save-btn .bitig-icon,
-.otag-btn-launch .bitig-icon,
-.otag-btn-delete .bitig-icon,
-.otag-icon-badge .bitig-icon,
-.otag-search-icon .bitig-icon {
-  width: 14px !important;
-  height: 14px !important;
-  min-width: 14px !important;
-  min-height: 14px !important;
-  max-width: 14px !important;
-  max-height: 14px !important;
-  flex-shrink: 0 !important;
-  display: inline-block !important;
-  vertical-align: middle !important;
-}
-
-.otag-icon-badge .bitig-icon {
-  width: 18px !important;
-  height: 18px !important;
-  min-width: 18px !important;
-  min-height: 18px !important;
-  max-width: 18px !important;
-  max-height: 18px !important;
-}
-
-/* Otağ Search Section */
-.otag-search-section {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.otag-search-input-wrap {
-  position: relative;
-  flex: 1;
-  display: flex;
-  align-items: center;
-}
-
-.otag-search-icon {
-  position: absolute;
-  left: 12px;
-  color: #64748b;
-  pointer-events: none;
-  display: inline-flex;
-}
-
-.otag-search-icon .bitig-icon {
-  width: 14px;
-  height: 14px;
-}
-
-.otag-search-input {
-  width: 100%;
-  padding: 9px 12px 9px 34px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-  color: #f8fafc;
-  font-size: 13px;
-  outline: none;
-  transition: all 0.15s ease;
-}
-
-.otag-search-input:focus {
-  border-color: #38bdf8;
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.otag-count-badge {
-  font-size: 11px;
-  font-weight: 600;
-  color: #94a3b8;
-  background: rgba(255, 255, 255, 0.05);
-  padding: 4px 10px;
-  border-radius: 9999px;
-  white-space: nowrap;
-}
-
-/* Otağ List & Cards */
-.otag-list-container {
   flex: 1 1 auto;
-  min-height: 180px;
-  max-height: 400px;
-  overflow-y: auto;
-  padding: 12px 20px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.otag-card {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 18px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 12px;
-  cursor: pointer;
-  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
-  overflow: hidden;
-}
-
-.otag-card-glow {
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: transparent;
-  transition: background 0.15s ease;
-}
-
-.otag-card:hover,
-.otag-card.selected {
-  background: linear-gradient(90deg, rgba(56, 189, 248, 0.12) 0%, rgba(255, 255, 255, 0.04) 100%);
-  border-color: rgba(56, 189, 248, 0.35);
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-}
-
-.otag-card.selected .otag-card-glow {
-  background: #38bdf8;
-  box-shadow: 0 0 10px #38bdf8;
-}
-
-.otag-card-content {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.otag-card-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.otag-card-title-group {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.otag-card-name {
-  font-size: 15px;
-  font-weight: 700;
-  color: #f8fafc;
-}
-
-.otag-card-date {
-  font-size: 11px;
-  color: #64748b;
-}
-
-.otag-card-badges {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.otag-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 500;
-  padding: 2px 8px;
-  border-radius: 9999px;
-}
-
-.otag-badge .bitig-icon {
-  width: 11px;
-  height: 11px;
-}
-
-.otag-badge-tabs {
-  background: rgba(56, 189, 248, 0.12);
-  color: #7dd3fc;
-  border: 1px solid rgba(56, 189, 248, 0.25);
-}
-
-.otag-badge-panes {
-  background: rgba(168, 85, 247, 0.12);
-  color: #c084fc;
-  border: 1px solid rgba(168, 85, 247, 0.25);
-}
-
-.otag-card-desc {
-  font-size: 12px;
-  color: #94a3b8;
-  line-height: 1.4;
-}
-
-.otag-card-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.otag-btn-launch {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 6px 14px;
-  background: var(--bitig-accent, #38bdf8);
-  color: #0f172a;
-  border: none;
-  font-size: 12px;
-  font-weight: 600;
-  border-radius: 7px;
-  cursor: pointer;
-  box-shadow: 0 0 10px rgba(56, 189, 248, 0.25);
-  transition: all 0.15s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.otag-btn-launch:hover {
-  background: #7dd3fc;
-  box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
-  transform: translateY(-1px);
-}
-
-.otag-btn-delete {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.04);
-  color: #64748b;
-  border-radius: 7px;
-  cursor: pointer;
-  transition: all 0.15s;
-}
-
-.otag-btn-delete:hover {
-  background: rgba(239, 68, 68, 0.18);
-  border-color: rgba(239, 68, 68, 0.4);
-  color: #f87171;
-}
-
-.otag-empty-state {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 40px 20px;
-  text-align: center;
-}
-
-.otag-empty-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: rgba(56, 189, 248, 0.1);
-  color: #38bdf8;
-  margin-bottom: 12px;
-}
-
-.otag-empty-icon .bitig-icon {
-  width: 24px;
-  height: 24px;
-}
-
-.otag-empty-title {
-  font-size: 15px;
-  font-weight: 600;
-  color: #f8fafc;
-  margin-bottom: 6px;
-}
-
-.otag-empty-desc {
-  font-size: 12px;
-  color: #94a3b8;
-  max-width: 380px;
-  line-height: 1.5;
-}
-
-.otag-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 10px 20px;
-  background: rgba(0, 0, 0, 0.35);
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  font-size: 11px;
-  color: #64748b;
-}
-
-.otag-footer-tip {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.otag-footer-tip kbd {
-  font-family: inherit;
-  font-size: 10px;
-  font-weight: 600;
-  color: #94a3b8;
-  background: rgba(255, 255, 255, 0.08);
-  padding: 1px 5px;
-  border-radius: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-/* ==========================================================================
-   5. About & Updates Settings Panel Styles
-   ========================================================================== */
-
-/* Hero Card */
-.about-hero-card {
-  position: relative;
-  padding: 22px;
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.08) 0%, rgba(15, 23, 42, 0.75) 100%);
-  border: 1px solid rgba(56, 189, 248, 0.25);
-  border-radius: 14px;
-  margin-bottom: 16px;
-  overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-}
-
-.about-hero-glow {
-  position: absolute;
-  right: -20px;
-  top: -20px;
-  width: 140px;
-  height: 140px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(56, 189, 248, 0.25) 0%, rgba(56, 189, 248, 0) 70%);
-  pointer-events: none;
-}
-
-.about-hero-header {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 14px;
-}
-
-.about-logo-badge {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #0284c7 0%, #0369a1 100%);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: #fff;
-  box-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
-}
-
-.about-logo-badge .bitig-icon {
-  width: 26px;
-  height: 26px;
-}
-
-.about-hero-title-col {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.about-hero-title-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.about-app-title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 800;
-  color: #f8fafc;
-  letter-spacing: -0.02em;
-}
-
-.about-version-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #4ade80;
-  background: rgba(34, 197, 94, 0.15);
-  border: 1px solid rgba(34, 197, 94, 0.35);
-  padding: 2px 9px;
-  border-radius: 9999px;
-}
-
-.about-version-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #4ade80;
-  box-shadow: 0 0 6px #4ade80;
-}
-
-.about-app-tagline {
-  margin: 0;
-  font-size: 13px;
-  color: #94a3b8;
-}
-
-.about-feature-pills {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.about-pill {
-  font-size: 11px;
-  font-weight: 500;
-  color: #cbd5e1;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  padding: 4px 10px;
-  border-radius: 6px;
-}
-
-/* Live Updater Hub Card */
-.about-updater-card {
-  padding: 16px 20px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  margin-bottom: 16px;
-}
-
-.about-updater-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.about-updater-icon-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: rgba(56, 189, 248, 0.12);
-  color: #38bdf8;
-  border: 1px solid rgba(56, 189, 248, 0.25);
-}
-
-.about-updater-icon-wrap .bitig-icon {
-  width: 18px;
-  height: 18px;
-}
-
-.about-updater-text-col {
-  flex: 1;
-  display: flex;
   flex-direction: column;
   gap: 3px;
+  min-width: 0;
 }
 
-.about-updater-title {
-  font-size: 14px;
+.about-card-title {
   font-weight: 600;
-  color: #f8fafc;
+  font-size: var(--fs-md);
 }
 
-.about-updater-desc {
-  font-size: 12px;
-  color: #94a3b8;
+.about-card-desc {
+  color: var(--bitig-text-dim);
+  font-size: var(--fs-sm);
 }
 
-.about-updater-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 16px;
-  font-size: 13px;
-  font-weight: 600;
-  border-radius: 8px;
-  white-space: nowrap;
-  box-shadow: 0 0 12px rgba(56, 189, 248, 0.25);
-}
-
-.about-btn-icon .bitig-icon {
-  width: 14px;
-  height: 14px;
-}
-
-.about-progress-wrap {
-  margin-top: 12px;
-  background: rgba(0, 0, 0, 0.4);
-  border-radius: 9999px;
-  height: 8px;
+.about-progress {
+  flex: 1 0 100%;
+  height: 4px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+  background: var(--bitig-surface-sunken);
 }
 
 .about-progress-bar {
+  width: 0;
   height: 100%;
-  background: linear-gradient(90deg, #38bdf8 0%, #4ade80 100%);
-  border-radius: 9999px;
-  transition: width 0.2s ease;
-  box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+  background: var(--bitig-accent);
+  transition: width var(--dur) var(--ease-fast);
 }
 
-/* Specs Grid */
-.about-specs-grid {
+.about-links {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 10px;
-  margin-bottom: 16px;
 }
 
-.about-spec-card {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 16px;
-  background: rgba(255, 255, 255, 0.02);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 10px;
-}
-
-.about-spec-label {
-  font-size: 11px;
-  color: #64748b;
-  font-weight: 500;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.about-spec-val {
-  font-size: 14px;
-  font-weight: 700;
-  margin: 1px 0;
-}
-
-.about-spec-sub {
-  font-size: 11px;
-  color: #94a3b8;
-}
-
-/* Links & Community Grid */
-.about-links-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.about-link-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  border-radius: 10px;
+.about-link {
   cursor: pointer;
-  text-align: left;
-  transition: all 0.15s ease;
+  transition: background var(--dur-fast) var(--ease-fast), border-color var(--dur-fast) var(--ease-fast);
 }
 
-.about-link-card:hover {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(56, 189, 248, 0.3);
-  transform: translateY(-1px);
+.about-link:hover {
+  border-color: var(--bitig-accent-line);
+  background: var(--bitig-surface-hover);
 }
 
 .about-link-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.05);
-  color: #38bdf8;
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  color: var(--bitig-accent);
 }
 
 .about-link-icon .bitig-icon {
@@ -4095,32 +3413,10 @@ body.quake-mode #titlebar {
   height: 16px;
 }
 
-.about-link-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.about-link-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: #f8fafc;
-}
-
-.about-link-sub {
-  font-size: 11px;
-  color: #64748b;
-}
-
-.about-footer-info {
-  text-align: center;
-  padding: 8px;
-  font-size: 11px;
-  color: #64748b;
-}
-
-.about-footer-info strong {
-  color: #94a3b8;
+.about-footer {
+  margin: 14px 0 0;
+  color: var(--bitig-text-dim);
+  font-size: var(--fs-xs);
 }
 
 

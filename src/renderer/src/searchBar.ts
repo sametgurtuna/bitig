@@ -1,5 +1,16 @@
 import type { Terminal } from '@xterm/xterm';
+import type { IDisposable } from '@xterm/xterm';
 import type { SearchAddon, ISearchOptions } from '@xterm/addon-search';
+import { icon } from './icons';
+import { t } from './i18n';
+
+const HEX6 = /^#[0-9a-f]{6}$/i;
+
+/** Tema token'ini xterm dekorasyonlarinin istedigi #RRGGBB bicimine cevirir. */
+function tokenHex(name: string, fallback: string): string {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  return HEX6.test(value) ? value : fallback;
+}
 
 /**
  * Terminal uzerinde kayan (floating) cam efektli arama cubugu bileseni.
@@ -22,6 +33,7 @@ export class SearchBar {
   private currentAddon: SearchAddon | null = null;
   private getAllAddonsProvider?: () => SearchAddon[];
   private isOpen = false;
+  private resultsListener: IDisposable | null = null;
 
   private caseSensitive = false;
   private useRegex = false;
@@ -35,29 +47,30 @@ export class SearchBar {
 
     this.input = document.createElement('input');
     this.input.type = 'text';
-    this.input.placeholder = 'Search terminal...';
+    this.input.placeholder = t('search.placeholder');
+    this.input.spellcheck = false;
+    this.input.setAttribute('aria-label', t('search.placeholder'));
     this.input.className = 'search-input';
 
     this.matchCountEl = document.createElement('span');
     this.matchCountEl.className = 'search-match-count';
 
-    this.caseSensitiveBtn = this.createToggleBtn('Aa', 'Case Sensitive');
-    this.regexBtn = this.createToggleBtn('.*', 'Regular Expression');
-    this.wholeWordBtn = this.createToggleBtn('\\b', 'Whole Word');
-    this.allPanesBtn = this.createToggleBtn('◫ Panes', 'Search Across All Split Panes');
+    this.caseSensitiveBtn = this.createToggleBtn('Aa', t('search.caseSensitive'));
+    this.regexBtn = this.createToggleBtn('.*', t('search.regex'));
+    this.wholeWordBtn = this.createToggleBtn('ab', t('search.wholeWord'));
+    this.wholeWordBtn.classList.add('search-whole-word');
+    this.allPanesBtn = this.createToggleBtn('', t('search.allPanes'));
+    this.allPanesBtn.innerHTML = icon('splitH');
 
     this.prevBtn = this.createIconButton(
-      '<svg viewBox="0 0 10 10"><path d="M5 2L1 7h8z" fill="currentColor"/></svg>',
-      'Previous (Shift+Enter)'
+      '<svg class="bitig-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10l4-4 4 4"/></svg>',
+      t('search.previous')
     );
     this.nextBtn = this.createIconButton(
-      '<svg viewBox="0 0 10 10"><path d="M5 8L1 3h8z" fill="currentColor"/></svg>',
-      'Next (Enter)'
+      '<svg class="bitig-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l4 4 4-4"/></svg>',
+      t('search.next')
     );
-    this.closeBtn = this.createIconButton(
-      '<svg viewBox="0 0 10 10"><path d="M1 1l8 8M9 1L1 9" stroke="currentColor" stroke-width="1.5"/></svg>',
-      'Close (Escape)'
-    );
+    this.closeBtn = this.createIconButton(icon('x'), t('search.close'));
 
     const controls = document.createElement('div');
     controls.className = 'search-controls';
@@ -87,6 +100,11 @@ export class SearchBar {
     btn.className = 'search-btn search-toggle-btn';
     btn.textContent = label;
     btn.title = title;
+    btn.setAttribute('aria-label', title);
+    btn.setAttribute('aria-pressed', 'false');
+    btn.addEventListener('click', () => {
+      btn.setAttribute('aria-pressed', String(btn.classList.contains('active')));
+    });
     return btn;
   }
 
@@ -96,6 +114,7 @@ export class SearchBar {
     btn.className = 'search-btn search-icon-btn';
     btn.innerHTML = svgHtml;
     btn.title = title;
+    btn.setAttribute('aria-label', title);
     return btn;
   }
 
@@ -156,7 +175,7 @@ export class SearchBar {
       return true;
     } catch {
       this.input.classList.add('search-input-error');
-      this.matchCountEl.textContent = 'Invalid Regex';
+      this.matchCountEl.textContent = t('search.invalidRegex');
       this.matchCountEl.classList.add('search-count-error');
       return false;
     }
@@ -167,14 +186,19 @@ export class SearchBar {
       caseSensitive: this.caseSensitive,
       regex: this.useRegex,
       wholeWord: this.wholeWord,
-      decorations: {
-        matchBackground: '#e3b34144',
-        matchBorder: '#e3b341',
-        matchOverviewRuler: '#e3b341',
-        activeMatchBackground: '#7dd3fc66',
-        activeMatchBorder: '#7dd3fc',
-        activeMatchColorOverviewRuler: '#7dd3fc'
-      }
+      // Eslesmeler ikincil aksan (altin), aktif eslesme ana aksan (turkuaz).
+      decorations: (() => {
+        const match = tokenHex('--bitig-accent-2', '#d9a441');
+        const active = tokenHex('--bitig-accent', '#3fc1c9');
+        return {
+          matchBackground: `${match}40`,
+          matchBorder: match,
+          matchOverviewRuler: match,
+          activeMatchBackground: `${active}66`,
+          activeMatchBorder: active,
+          activeMatchColorOverviewRuler: active
+        };
+      })()
     };
   }
 
@@ -182,6 +206,11 @@ export class SearchBar {
     this.currentTerminal = terminal;
     this.currentAddon = addon;
     this.isOpen = true;
+    this.resultsListener?.dispose();
+    this.resultsListener = addon.onDidChangeResults(({ resultIndex, resultCount }) => {
+      if (this.allPanes || !this.input.value) return;
+      this.showCount(resultIndex, resultCount);
+    });
     this.element.classList.remove('hidden');
 
     const selection = terminal.getSelection();
@@ -196,8 +225,20 @@ export class SearchBar {
     }
   }
 
+  private showCount(resultIndex: number, resultCount: number): void {
+    if (resultCount === 0) {
+      this.matchCountEl.textContent = t('search.noResults');
+    } else if (resultIndex < 0) {
+      this.matchCountEl.textContent = t('search.many', { total: resultCount });
+    } else {
+      this.matchCountEl.textContent = t('search.count', { index: resultIndex + 1, total: resultCount });
+    }
+  }
+
   close(): void {
     this.isOpen = false;
+    this.resultsListener?.dispose();
+    this.resultsListener = null;
     this.element.classList.add('hidden');
     this.input.classList.remove('search-input-error');
     this.matchCountEl.classList.remove('search-count-error');
@@ -246,7 +287,10 @@ export class SearchBar {
       anyFound = this.currentAddon.findNext(query, options);
     }
 
-    this.matchCountEl.textContent = anyFound ? 'Match found' : 'No results';
+    // Tek panelde sayac onDidChangeResults'tan gelir; coklu panelde yalnizca var/yok.
+    if (this.allPanes || !anyFound) {
+      this.matchCountEl.textContent = anyFound ? t('search.found') : t('search.noResults');
+    }
   }
 
   findPrevious(): void {
@@ -275,6 +319,9 @@ export class SearchBar {
       anyFound = this.currentAddon.findPrevious(query, options);
     }
 
-    this.matchCountEl.textContent = anyFound ? 'Match found' : 'No results';
+    // Tek panelde sayac onDidChangeResults'tan gelir; coklu panelde yalnizca var/yok.
+    if (this.allPanes || !anyFound) {
+      this.matchCountEl.textContent = anyFound ? t('search.found') : t('search.noResults');
+    }
   }
 }

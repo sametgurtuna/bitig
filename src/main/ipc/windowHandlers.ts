@@ -1,4 +1,4 @@
-import { ipcMain, BrowserWindow, Notification } from 'electron';
+import { app, ipcMain, BrowserWindow, Notification } from 'electron';
 import { WINDOW_CHANNELS, type WindowNotifyPayload } from '../../shared/windowTypes';
 
 /**
@@ -26,6 +26,7 @@ export function registerWindowHandlers(onNewWindowRequested: () => void): void {
   ipcMain.on(WINDOW_CHANNELS.close, (event) => senderWindow(event)?.close());
 
   ipcMain.handle(WINDOW_CHANNELS.isMaximized, (event) => senderWindow(event)?.isMaximized() ?? false);
+  ipcMain.handle(WINDOW_CHANNELS.appVersion, () => app.getVersion());
 
   ipcMain.on(WINDOW_CHANNELS.newWindow, () => onNewWindowRequested());
 

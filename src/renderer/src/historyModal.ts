@@ -1,239 +1,220 @@
 import type { HistoryEntry } from '../../shared/historyTypes';
 import { fuzzyScore } from './fuzzy';
 import type { TabStore } from './tabs';
+import { ModalShell, button, emptyState, highlight, setButtonContent } from './modal';
+import { formatDuration, relativeTime, t } from './i18n';
+
+interface ScoredEntry {
+  entry: HistoryEntry;
+  indices: number[];
+}
 
 /**
- * In-Terminal Interactive `Ctrl+R` Fuzzy History Popup:
- * Oturumlar arasi komut gecmisini listeler, fuzzy filtreler ve Enter ile terminale enjekte eder.
+ * Ctrl+R: oturumlar arasi komut gecmisinde fuzzy arama.
+ * Enter calistirir, Shift+Enter komutu calistirmadan satira yazar.
  */
 export class HistoryModal {
-  private isOpen = false;
-  private entries: HistoryEntry[] = [];
-  private filteredEntries: HistoryEntry[] = [];
-  private selectedIndex = 0;
-
-  private readonly backdropEl: HTMLDivElement;
-  private readonly modalEl: HTMLDivElement;
+  private readonly shell: ModalShell;
   private readonly inputEl: HTMLInputElement;
   private readonly listEl: HTMLDivElement;
+  private readonly clearBtn: HTMLButtonElement;
+  private entries: HistoryEntry[] = [];
+  private filtered: ScoredEntry[] = [];
+  private selectedIndex = 0;
+  private clearArmedTimer: ReturnType<typeof setTimeout> | null = null;
 
-  constructor(
-    private readonly rootEl: HTMLElement,
-    private readonly tabStore: TabStore
-  ) {
-    this.backdropEl = document.createElement('div');
-    this.backdropEl.className = 'history-backdrop hidden';
-
-    this.modalEl = document.createElement('div');
-    this.modalEl.className = 'history-modal';
-
-    const header = document.createElement('div');
-    header.className = 'history-header';
-
-    const promptPrefix = document.createElement('span');
-    promptPrefix.className = 'history-prefix';
-    promptPrefix.textContent = 'btr-search:';
-
-    this.inputEl = document.createElement('input');
-    this.inputEl.type = 'text';
-    this.inputEl.className = 'history-input';
-    this.inputEl.placeholder = 'Search command history... (Ctrl+R / Enter)';
-    this.inputEl.spellcheck = false;
-
-    header.append(promptPrefix, this.inputEl);
-
-    this.listEl = document.createElement('div');
-    this.listEl.className = 'history-list';
-
-    const footer = document.createElement('div');
-    footer.className = 'history-footer';
-
-    const hint = document.createElement('span');
-    hint.className = 'history-hint';
-    hint.innerHTML = '<kbd>Up</kbd><kbd>Down</kbd><span>Navigate</span><kbd>Enter</kbd><span>Run</span><kbd>Esc</kbd><span>Close</span>';
-
-    const clearBtn = document.createElement('button');
-    clearBtn.className = 'history-clear-btn';
-    clearBtn.textContent = 'Clear History';
-    clearBtn.addEventListener('click', async () => {
-      if (confirm('Are you sure you want to delete the entire command history?')) {
-        this.entries = await window.bitig.history.clear();
-        this.filterEntries();
-      }
+  constructor(rootEl: HTMLElement, private readonly tabStore: TabStore) {
+    this.shell = new ModalShell(rootEl, {
+      className: 'history-modal',
+      size: 'md',
+      hints: [
+        [['↑', '↓'], t('common.navigate')],
+        [['Enter'], t('history.hint.run')],
+        [['Shift', 'Enter'], t('history.hint.insert')],
+        [['Esc'], t('common.close')]
+      ],
+      onClose: () => this.disarmClear()
     });
 
-    footer.append(hint, clearBtn);
+    const searchRow = document.createElement('div');
+    searchRow.className = 'bx-search-row';
+    const prompt = document.createElement('span');
+    prompt.className = 'history-prompt';
+    prompt.textContent = '❯';
+    this.inputEl = document.createElement('input');
+    this.inputEl.type = 'text';
+    this.inputEl.placeholder = t('history.placeholder');
+    this.inputEl.spellcheck = false;
+    this.inputEl.setAttribute('aria-label', t('history.placeholder'));
+    searchRow.append(prompt, this.inputEl);
 
-    this.modalEl.append(header, this.listEl, footer);
-    this.backdropEl.appendChild(this.modalEl);
-    this.rootEl.appendChild(this.backdropEl);
+    this.listEl = document.createElement('div');
+    this.listEl.className = 'bx-list';
+    this.listEl.setAttribute('role', 'listbox');
+
+    this.shell.body.append(searchRow, this.listEl);
+
+    this.clearBtn = button(t('history.clear'), 'ghost', 'trash', 'sm');
+    this.clearBtn.addEventListener('click', () => void this.handleClear());
+    this.shell.footerEnd?.appendChild(this.clearBtn);
 
     this.inputEl.addEventListener('input', () => this.filterEntries());
     this.inputEl.addEventListener('keydown', (e) => this.handleKeydown(e));
-    this.backdropEl.addEventListener('click', (e) => {
-      if (e.target === this.backdropEl) this.close();
-    });
   }
 
   toggle(): void {
-    if (this.isOpen) this.close();
+    if (this.shell.isOpen) this.shell.close();
     else void this.open();
   }
 
   async open(): Promise<void> {
-    this.isOpen = true;
     this.entries = await window.bitig.history.list();
     this.inputEl.value = '';
-    this.filteredEntries = [...this.entries];
-    this.selectedIndex = 0;
-    this.renderList();
-
-    this.backdropEl.classList.remove('hidden');
-    this.inputEl.focus();
+    this.filterEntries();
+    this.shell.open(this.inputEl);
   }
 
   close(): void {
-    this.isOpen = false;
-    this.backdropEl.classList.add('hidden');
+    this.shell.close();
   }
 
   private filterEntries(): void {
     const query = this.inputEl.value.trim();
     if (!query) {
-      this.filteredEntries = [...this.entries];
+      this.filtered = this.entries.map((entry) => ({ entry, indices: [] }));
     } else {
-      const scored: { entry: HistoryEntry; score: number }[] = [];
+      const scored: (ScoredEntry & { score: number })[] = [];
       for (const entry of this.entries) {
         const res = fuzzyScore(query, entry.command);
-        if (res.matches) {
-          scored.push({ entry, score: res.score });
-        }
+        if (res.matches) scored.push({ entry, indices: res.highlightIndices, score: res.score });
       }
       scored.sort((a, b) => b.score - a.score);
-      this.filteredEntries = scored.map((s) => s.entry);
+      this.filtered = scored;
     }
-
     this.selectedIndex = 0;
     this.renderList();
   }
 
   private handleKeydown(event: KeyboardEvent): void {
-    if (event.key === 'ArrowDown') {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      if (this.filteredEntries.length > 0) {
-        this.selectedIndex = (this.selectedIndex + 1) % this.filteredEntries.length;
-        this.renderList();
-        this.scrollSelectedIntoView();
-      }
+      if (this.filtered.length === 0) return;
+      const delta = event.key === 'ArrowDown' ? 1 : -1;
+      this.selectedIndex = (this.selectedIndex + delta + this.filtered.length) % this.filtered.length;
+      this.renderSelection();
       return;
     }
-
-    if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      if (this.filteredEntries.length > 0) {
-        this.selectedIndex =
-          (this.selectedIndex - 1 + this.filteredEntries.length) % this.filteredEntries.length;
-        this.renderList();
-        this.scrollSelectedIntoView();
-      }
-      return;
-    }
-
     if (event.key === 'Enter') {
       event.preventDefault();
-      const selected = this.filteredEntries[this.selectedIndex];
-      if (selected) {
-        this.close();
-        this.tabStore.writeToActivePane(`${selected.command}\r`);
-      }
-      return;
-    }
-
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      this.close();
+      const selected = this.filtered[this.selectedIndex];
+      if (selected) this.submit(selected.entry, !event.shiftKey);
     }
   }
 
-  private scrollSelectedIntoView(): void {
-    const activeEl = this.listEl.querySelector('.history-item.active') as HTMLElement | null;
-    activeEl?.scrollIntoView({ block: 'nearest' });
+  private submit(entry: HistoryEntry, run: boolean): void {
+    this.shell.close();
+    this.tabStore.writeToActivePane(run ? `${entry.command}\r` : entry.command);
   }
 
   private renderList(): void {
     this.listEl.replaceChildren();
 
-    if (this.filteredEntries.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'history-empty';
-      empty.textContent = 'No command found in history.';
-      this.listEl.appendChild(empty);
+    if (this.filtered.length === 0) {
+      this.listEl.appendChild(emptyState(t('history.empty'), t('history.emptyDesc')));
       return;
     }
 
-    this.filteredEntries.forEach((entry, index) => {
-      const itemEl = document.createElement('div');
-      itemEl.className = `history-item ${index === this.selectedIndex ? 'active' : ''}`;
+    // Cok uzun gecmislerde DOM'u sismemek icin ilk 200 sonuc yeterli.
+    this.filtered.slice(0, 200).forEach(({ entry, indices }, index) => {
+      const row = document.createElement('div');
+      row.className = 'bx-row';
+      row.setAttribute('role', 'option');
 
-      const cmdEl = document.createElement('div');
-      cmdEl.className = 'history-item-cmd';
-      cmdEl.textContent = entry.command;
+      const main = document.createElement('div');
+      main.className = 'bx-row-main';
+      const title = document.createElement('div');
+      title.className = 'bx-row-title';
+      title.appendChild(highlight(entry.command, indices));
+      main.appendChild(title);
 
-      const metaEl = document.createElement('div');
-      metaEl.className = 'history-item-meta';
+      const meta = document.createElement('div');
+      meta.className = 'bx-row-meta';
 
+      if (entry.exitCode !== undefined && entry.exitCode !== 0) {
+        meta.appendChild(badge(t('history.exitFailed', { code: entry.exitCode }), 'danger'));
+      }
+      if (entry.lastDurationMs !== undefined && entry.lastDurationMs >= 500) {
+        meta.appendChild(badge(formatDuration(entry.lastDurationMs), 'accent'));
+      }
       if (entry.count > 1) {
-        const countBadge = document.createElement('span');
-        countBadge.className = 'history-badge-count';
-        countBadge.textContent = `${entry.count}x`;
-        metaEl.appendChild(countBadge);
+        const count = badge(`${entry.count}×`);
+        count.title = t('history.runCount', { n: entry.count });
+        meta.appendChild(count);
       }
-
-      if (entry.lastDurationMs !== undefined && entry.lastDurationMs > 500) {
-        const durBadge = document.createElement('span');
-        durBadge.className = 'history-badge-dur';
-        durBadge.textContent = `${(entry.lastDurationMs / 1000).toFixed(1)}s`;
-        metaEl.appendChild(durBadge);
+      if (entry.cwd) {
+        const cwd = document.createElement('span');
+        cwd.className = 'history-cwd';
+        cwd.textContent = folderName(entry.cwd);
+        cwd.title = entry.cwd;
+        meta.appendChild(cwd);
       }
+      const time = document.createElement('span');
+      time.textContent = relativeTime(entry.timestamp);
+      meta.appendChild(time);
 
-      const timeAgo = this.formatTimeAgo(entry.timestamp);
-      const timeEl = document.createElement('span');
-      timeEl.className = 'history-item-time';
-      timeEl.textContent = timeAgo;
-      metaEl.appendChild(timeEl);
-
-      itemEl.append(cmdEl, metaEl);
-
-      itemEl.addEventListener('mouseenter', () => {
+      row.append(main, meta);
+      row.addEventListener('mousemove', () => {
+        if (this.selectedIndex === index) return;
         this.selectedIndex = index;
-        this.renderSelection();
+        this.renderSelection(false);
       });
+      row.addEventListener('click', (e) => this.submit(entry, !e.shiftKey));
+      this.listEl.appendChild(row);
+    });
+    this.renderSelection();
+  }
 
-      itemEl.addEventListener('click', () => {
-        this.close();
-        this.tabStore.writeToActivePane(`${entry.command}\r`);
-      });
-
-      this.listEl.appendChild(itemEl);
+  private renderSelection(scroll = true): void {
+    const rows = this.listEl.querySelectorAll<HTMLElement>('.bx-row');
+    rows.forEach((el, idx) => {
+      const active = idx === this.selectedIndex;
+      el.classList.toggle('is-active', active);
+      el.setAttribute('aria-selected', String(active));
+      if (active && scroll) el.scrollIntoView({ block: 'nearest' });
     });
   }
 
-  private renderSelection(): void {
-    const items = this.listEl.querySelectorAll('.history-item');
-    items.forEach((el, idx) => {
-      el.classList.toggle('active', idx === this.selectedIndex);
-    });
+  /** Iki adimli temizleme: ilk tik "emin misin" durumuna gecer, 3 sn icinde ikinci tik siler. */
+  private async handleClear(): Promise<void> {
+    if (!this.clearArmedTimer) {
+      setButtonContent(this.clearBtn, t('history.clearConfirm'), 'alert');
+      this.clearBtn.classList.replace('bx-btn--ghost', 'bx-btn--danger');
+      this.clearArmedTimer = setTimeout(() => this.disarmClear(), 3000);
+      return;
+    }
+    this.disarmClear();
+    this.entries = await window.bitig.history.clear();
+    this.filterEntries();
+    this.inputEl.focus();
   }
 
-  private formatTimeAgo(timestamp: number): string {
-    const diff = Math.max(0, Date.now() - timestamp);
-    const sec = Math.floor(diff / 1000);
-    if (sec < 60) return 'just now';
-    const min = Math.floor(sec / 60);
-    if (min < 60) return `${min}m`;
-    const hrs = Math.floor(min / 60);
-    if (hrs < 24) return `${hrs}h`;
-    const days = Math.floor(hrs / 24);
-    return `${days}d`;
+  private disarmClear(): void {
+    if (this.clearArmedTimer) clearTimeout(this.clearArmedTimer);
+    this.clearArmedTimer = null;
+    setButtonContent(this.clearBtn, t('history.clear'), 'trash');
+    this.clearBtn.classList.replace('bx-btn--danger', 'bx-btn--ghost');
   }
 }
+
+function badge(text: string, tone?: 'accent' | 'danger'): HTMLSpanElement {
+  const el = document.createElement('span');
+  el.className = tone ? `bx-badge bx-badge--${tone}` : 'bx-badge';
+  el.textContent = text;
+  return el;
+}
+
+function folderName(cwd: string): string {
+  const parts = cwd.replace(/[\\/]+$/, '').split(/[\\/]/);
+  return parts[parts.length - 1] || cwd;
+}
+

@@ -100,10 +100,14 @@ export class AppearanceController {
     this.tabStore?.setSettings(this.settings);
     const theme = this.resolveActiveTheme();
     this.applyTerminalAndUiTheme(theme, this.settings.appearance.opacity);
+    const fontStack = buildFontStack(this.settings.terminal.fontFamily);
     this.tabStore?.applyTerminalFont({
-      fontFamily: buildFontStack(this.settings.terminal.fontFamily),
+      fontFamily: fontStack,
       fontSize: this.settings.terminal.fontSize
     });
+    // Arayuzdeki mono tipografi (basliklar, rozetler, kisayollar) kullanicinin
+    // terminal fontunu takip eder: krom ile terminal ayni sesle konusur.
+    document.documentElement.style.setProperty('--bitig-font-mono', fontStack);
     await this.applyBackgroundImage(this.settings);
     for (const listener of this.changeListeners) listener();
   }
@@ -115,7 +119,16 @@ export class AppearanceController {
     // gorselini orterdi. Renk bilgisi kaybolmuyor - ayni renk asagida
     // --bitig-terminal-bg olarak CSS'e veriliyor, sadece tek bir katmanda
     // boyaniyor (ust uste binen iki alfa katmani olusmasin diye).
-    this.tabStore?.applyTerminalTheme({ ...theme.terminal, background: 'rgba(0, 0, 0, 0)' });
+    // Kaydirma cubugu: tema metin renginden turetilmis ince, yari saydam kaydirici
+    // (xterm'in varsayilan gri kaydiricisi koyu/acik temalarda sirittiyordu).
+    const sliderBase = theme.ui.text ?? theme.terminal.foreground ?? '#888888';
+    this.tabStore?.applyTerminalTheme({
+      ...theme.terminal,
+      background: 'rgba(0, 0, 0, 0)',
+      scrollbarSliderBackground: withAlpha(sliderBase, 0.16),
+      scrollbarSliderHoverBackground: withAlpha(sliderBase, 0.3),
+      scrollbarSliderActiveBackground: withAlpha(sliderBase, 0.42)
+    });
 
     const root = document.documentElement.style;
     root.setProperty('--bitig-bg', withAlpha(theme.ui.background, opacity));
@@ -128,18 +141,37 @@ export class AppearanceController {
       withAlpha(theme.terminal.background, Math.max(opacity, MIN_PANEL_SCRIM_ALPHA))
     );
     root.setProperty('--bitig-titlebar-bg', withAlpha(theme.ui.titlebarBackground, opacity));
-    root.setProperty('--bitig-text-dim', theme.ui.titlebarText);
-    // The theme schema has no dedicated UI text color; the terminal's own
-    // foreground is the closest analog and, unlike a hardcoded light value,
-    // stays readable against a light theme's panel/titlebar background too.
-    root.setProperty('--bitig-text', theme.terminal.foreground);
-    root.setProperty('--bitig-border', theme.ui.border);
-    root.setProperty('--bitig-accent', theme.ui.accent);
+
+    // Tasarim token'lari: tema yalnizca birkac temel renk tanimlar; yuzey,
+    // durum ve "aksan uzeri metin" renkleri buradan turetilir. Boylece
+    // eski/kullanici temalari (yalniz 5 ui alani olan) da tum arayuzu
+    // tutarli boyar ve hicbir bilesen sabit renk kullanmak zorunda kalmaz.
+    const isLight = isLightBackground(theme.ui.background);
+    const ui = theme.ui;
+    root.setProperty('--bitig-bg-solid', ui.background);
+    root.setProperty('--bitig-text-dim', ui.titlebarText);
+    root.setProperty('--bitig-text', ui.text ?? theme.terminal.foreground);
+    root.setProperty('--bitig-border', ui.border);
+    root.setProperty('--bitig-accent', ui.accent);
+    root.setProperty('--bitig-accent-2', ui.accent2 ?? theme.terminal.magenta);
+    root.setProperty('--bitig-success', ui.success ?? theme.terminal.green);
+    root.setProperty('--bitig-warning', ui.warning ?? theme.terminal.yellow);
+    root.setProperty('--bitig-danger', ui.danger ?? theme.terminal.red);
+    root.setProperty('--bitig-on-accent', isLightBackground(ui.accent) ? '#0b1016' : '#ffffff');
+    root.setProperty(
+      '--bitig-surface-raised',
+      isLight ? '#ffffff' : mixHex(ui.background, '#ffffff', 0.045)
+    );
+    root.setProperty(
+      '--bitig-surface-sunken',
+      isLight ? mixHex(ui.background, '#000000', 0.035) : mixHex(ui.background, '#000000', 0.28)
+    );
+    document.documentElement.dataset.themeKind = isLight ? 'light' : 'dark';
 
     // Native form controls (<select>, checkboxes, scrollbars) render with
     // dark or light OS chrome based on color-scheme; without this a light
     // theme like Bitig Light still gets dark-themed native widgets.
-    document.documentElement.style.colorScheme = isLightBackground(theme.ui.background) ? 'light' : 'dark';
+    document.documentElement.style.colorScheme = isLight ? 'light' : 'dark';
   }
 
   private async applyBackgroundImage(settings: BitigSettings): Promise<void> {
@@ -201,6 +233,19 @@ function isLightBackground(hex: string): boolean {
   const b = parseInt(normalized.substring(4, 6), 16);
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   return luminance > 0.5;
+}
+
+/** Iki hex rengi `t` oraninda karistirir (0 = a, 1 = b). */
+function mixHex(a: string, b: string, t: number): string {
+  const pa = parseHex(a);
+  const pb = parseHex(b);
+  const mix = (i: number) => Math.round(pa[i] + (pb[i] - pa[i]) * t).toString(16).padStart(2, '0');
+  return `#${mix(0)}${mix(1)}${mix(2)}`;
+}
+
+function parseHex(hex: string): [number, number, number] {
+  const n = hex.replace('#', '');
+  return [parseInt(n.substring(0, 2), 16), parseInt(n.substring(2, 4), 16), parseInt(n.substring(4, 6), 16)];
 }
 
 function withAlpha(hex: string, alpha: number): string {

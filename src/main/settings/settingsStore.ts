@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app, safeStorage } from 'electron';
-import type { BitigSettings, BitigSettingsPatch } from '../../shared/settingsTypes';
+import type { BitigSettings, BitigSettingsPatch, UiLanguage } from '../../shared/settingsTypes';
 import { DEFAULT_PROFILES } from '../../shared/profileTypes';
 import { DEFAULT_KEYBINDINGS } from '../../shared/actionTypes';
 import { DEFAULT_COCKPIT_SETTINGS } from '../../shared/cockpitTypes';
@@ -12,6 +12,7 @@ import { discoverProfiles } from '../pty/profileDiscovery';
 const DEFAULT_SETTINGS: BitigSettings = {
   schemaVersion: 1,
   activeTheme: 'bitig-dark',
+  language: 'auto',
   appearance: {
     opacity: 1,
     backgroundImage: null,
@@ -190,6 +191,7 @@ export class SettingsStore {
     const merged: BitigSettings = {
       schemaVersion: 1,
       activeTheme: patch.activeTheme ?? base.activeTheme,
+      language: isUiLanguage(patch.language) ? patch.language : isUiLanguage(base.language) ? base.language : 'auto',
       appearance: { ...base.appearance, ...patch.appearance },
       terminal: { ...base.terminal, ...patch.terminal },
       profiles: Array.isArray(patch.profiles) && patch.profiles.length > 0 ? patch.profiles : base.profiles,
@@ -252,4 +254,8 @@ export class SettingsStore {
 function clamp(value: number, min: number, max: number, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
   return Math.min(max, Math.max(min, value));
+}
+
+function isUiLanguage(value: unknown): value is UiLanguage {
+  return value === 'auto' || value === 'en' || value === 'tr';
 }

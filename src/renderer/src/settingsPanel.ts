@@ -11,12 +11,16 @@ import {
 import { DEFAULT_AI_SETTINGS, type AiProviderType } from '../../shared/aiTypes';
 import type { KeybindingManager } from './keybindings';
 import { icon } from './icons';
+import { actionDescription, actionName, currentLanguage, t } from './i18n';
+import { kbdKeys } from './modal';
+import type { MessageKey } from '../../shared/i18n/en';
+import type { UiLanguage } from '../../shared/settingsTypes';
 
-const FIT_LABELS: Record<BackgroundImageFit, string> = {
-  cover: 'Cover',
-  contain: 'Contain',
-  center: 'Center',
-  tile: 'Tile'
+const FIT_LABELS: Record<BackgroundImageFit, MessageKey> = {
+  cover: 'bg.fit.cover',
+  contain: 'bg.fit.contain',
+  center: 'bg.fit.center',
+  tile: 'bg.fit.tile'
 };
 
 /** Sample Nerd Font icons shown in the preview (Powerline + Devicons). */
@@ -28,15 +32,21 @@ const NERD_FONT_SAMPLE_ICONS = '\uE0B0  \uE706  \uF09B  \uF07B  \uE62B  \uF120';
  * Appearance, Shell Profiles, Font, and Keyboard Shortcuts sections.
  */
 /** Left-rail navigation groups; order here is the order shown in the sidebar. */
-const NAV_GROUPS: { id: string; label: string; icon: string }[] = [
-  { id: 'appearance', label: 'Appearance', icon: icon('palette') },
-  { id: 'terminal', label: 'Terminal', icon: icon('terminal') },
-  { id: 'keyboard', label: 'Keyboard', icon: icon('keyboard') },
-  { id: 'ai', label: 'Bitig Bilge', icon: icon('sparkle') },
-  { id: 'cockpit', label: 'Cockpit', icon: icon('radar') },
-  { id: 'notifications', label: 'Notifications', icon: icon('bell') },
-  { id: 'plugins', label: 'Plugins', icon: icon('plug') },
-  { id: 'about', label: 'About & Updates', icon: icon('sparkle') }
+const NAV_GROUPS: { id: string; label: MessageKey; icon: string }[] = [
+  { id: 'appearance', label: 'nav.appearance', icon: icon('palette') },
+  { id: 'terminal', label: 'nav.terminal', icon: icon('terminal') },
+  { id: 'keyboard', label: 'nav.keyboard', icon: icon('keyboard') },
+  { id: 'ai', label: 'nav.ai', icon: icon('sparkle') },
+  { id: 'cockpit', label: 'nav.cockpit', icon: icon('radar') },
+  { id: 'notifications', label: 'nav.notifications', icon: icon('bell') },
+  { id: 'plugins', label: 'nav.plugins', icon: icon('plug') },
+  { id: 'about', label: 'nav.about', icon: icon('bitig') }
+];
+
+const LANGUAGE_OPTIONS: { value: UiLanguage; label: () => string }[] = [
+  { value: 'auto', label: () => t('lang.auto') },
+  { value: 'en', label: () => 'English' },
+  { value: 'tr', label: () => 'Türkçe' }
 ];
 
 export class SettingsPanel {
@@ -96,6 +106,13 @@ export class SettingsPanel {
     }
   }
 
+  /** Ayarlari belirli bir grupla acar (or. profil menusundeki "Profilleri duzenle"). */
+  openGroup(groupId: string): void {
+    this.activeGroup = groupId;
+    if (this.isOpen) this.render();
+    else this.open();
+  }
+
   close(): void {
     this.isOpen = false;
     this.recordingActionId = null;
@@ -139,6 +156,7 @@ export class SettingsPanel {
 
     const groupSections: Record<string, HTMLElement[]> = {
       appearance: [
+        this.buildLanguageSection(settings),
         this.buildThemeSection(themes, settings),
         this.buildFontSection(settings),
         this.buildOpacitySection(settings),
@@ -182,7 +200,12 @@ export class SettingsPanel {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'settings-nav-item' + (group.id === this.activeGroup ? ' active' : '');
-      btn.innerHTML = `<span class="settings-nav-icon">${group.icon}</span><span class="settings-nav-label">${group.label}</span>`;
+      btn.innerHTML = `<span class="settings-nav-icon">${group.icon}</span>`;
+      const navLabel = document.createElement('span');
+      navLabel.className = 'settings-nav-label';
+      navLabel.textContent = t(group.label);
+      btn.appendChild(navLabel);
+      if (group.id === this.activeGroup) btn.setAttribute('aria-current', 'page');
       btn.addEventListener('click', () => {
         if (this.activeGroup === group.id) return;
         this.activeGroup = group.id;
@@ -201,7 +224,7 @@ export class SettingsPanel {
     titleGroup.className = 'settings-header-title-group';
 
     const title = document.createElement('h2');
-    title.textContent = 'Settings';
+    title.textContent = t('settings.title');
     titleGroup.appendChild(title);
 
     const searchWrap = document.createElement('div');
@@ -211,7 +234,8 @@ export class SettingsPanel {
     const searchInput = document.createElement('input');
     searchInput.type = 'text';
     searchInput.className = 'settings-search-input';
-    searchInput.placeholder = 'Search settings (font, opacity, shortcut, ai, theme)...';
+    searchInput.placeholder = t('settings.searchPlaceholder');
+    searchInput.setAttribute('aria-label', t('settings.searchPlaceholder'));
     searchInput.value = this.searchQuery;
     searchInput.spellcheck = false;
 
@@ -233,9 +257,10 @@ export class SettingsPanel {
 
     const closeBtn = document.createElement('button');
     closeBtn.className = 'settings-close-btn';
-    closeBtn.title = 'Close (Esc)';
-    closeBtn.setAttribute('aria-label', 'Close settings');
-    closeBtn.innerHTML = '<svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10" /></svg>';
+    closeBtn.type = 'button';
+    closeBtn.title = t('settings.close');
+    closeBtn.setAttribute('aria-label', t('settings.close'));
+    closeBtn.innerHTML = icon('x');
     closeBtn.addEventListener('click', () => this.close());
 
     header.append(titleGroup, searchWrap, closeBtn);
@@ -252,7 +277,7 @@ export class SettingsPanel {
       groups.forEach((groupEl) => {
         const isCurrent = groupEl.dataset.group === this.activeGroup;
         groupEl.classList.toggle('hidden', !isCurrent);
-        const sections = groupEl.querySelectorAll('.settings-section, .settings-card, .settings-group-header') as NodeListOf<HTMLElement>;
+        const sections = groupEl.querySelectorAll('.settings-section') as NodeListOf<HTMLElement>;
         sections.forEach((s) => {
           s.style.display = '';
         });
@@ -267,7 +292,7 @@ export class SettingsPanel {
 
     groups.forEach((groupEl) => {
       let groupHasMatch = false;
-      const sections = groupEl.querySelectorAll('.settings-section, .settings-card, .about-hero-card, .about-updater-card') as NodeListOf<HTMLElement>;
+      const sections = groupEl.querySelectorAll('.settings-section') as NodeListOf<HTMLElement>;
       sections.forEach((sec) => {
         const text = (sec.textContent || '').toLowerCase();
         const matches = text.includes(query);
@@ -285,38 +310,87 @@ export class SettingsPanel {
       if (!emptyEl) {
         emptyEl = document.createElement('div');
         emptyEl.className = 'settings-search-empty';
-        emptyEl.innerHTML = `
-          <div class="settings-empty-icon">${icon('search')}</div>
-          <div class="settings-empty-title">No Settings Matching "${this.escapeHtml(this.searchQuery)}"</div>
-          <div class="settings-empty-desc">Try searching for font, opacity, shell, cursor, shortcut, ai, or theme.</div>
-        `;
+        const emptyIcon = document.createElement('div');
+        emptyIcon.className = 'settings-empty-icon';
+        emptyIcon.innerHTML = icon('search');
+        const emptyTitle = document.createElement('div');
+        emptyTitle.className = 'settings-empty-title';
+        const emptyDesc = document.createElement('div');
+        emptyDesc.className = 'settings-empty-desc';
+        emptyDesc.textContent = t('settings.noMatch.desc');
+        emptyEl.append(emptyIcon, emptyTitle, emptyDesc);
         const content = this.panelEl.querySelector('.settings-content');
         content?.appendChild(emptyEl);
       }
+      const emptyTitle = emptyEl?.querySelector('.settings-empty-title');
+      if (emptyTitle) emptyTitle.textContent = t('settings.noMatch.title', { query: this.searchQuery.trim() });
     } else {
       emptyEl?.remove();
     }
   }
 
-  private escapeHtml(text: string): string {
-    const el = document.createElement('div');
-    el.textContent = text;
-    return el.innerHTML;
-  }
-
-  private buildProfileSection(settings: BitigSettings): HTMLElement {
-    const section = this.buildSection('Shell Profiles');
+  /** Arayuz dili: degisiklik yeni pencerelerde uygulanir (bkz. i18n.ts). */
+  private buildLanguageSection(settings: BitigSettings): HTMLElement {
+    const section = this.buildSection(t('lang.title'));
 
     const desc = document.createElement('p');
     desc.className = 'settings-desc';
-    desc.textContent = 'Choose the default shell to launch in new tabs and windows:';
+    desc.textContent = t('lang.desc');
+
+    const row = document.createElement('div');
+    row.className = 'settings-row';
+    const label = document.createElement('label');
+    label.className = 'settings-label';
+    label.textContent = t('lang.label');
+    label.htmlFor = 'settings-language-select';
+
+    const select = document.createElement('select');
+    select.id = 'settings-language-select';
+    select.className = 'settings-select';
+    const current = settings.language ?? 'auto';
+    for (const option of LANGUAGE_OPTIONS) {
+      const opt = document.createElement('option');
+      opt.value = option.value;
+      opt.textContent = option.label();
+      opt.selected = option.value === current;
+      select.appendChild(opt);
+    }
+
+    const newWindowBtn = document.createElement('button');
+    newWindowBtn.type = 'button';
+    newWindowBtn.className = 'settings-btn-secondary';
+    newWindowBtn.textContent = t('lang.openWindow');
+    newWindowBtn.addEventListener('click', () => window.bitig.windowControls.newWindow());
+
+    // Secilen dil bu pencerede zaten etkinse yeni pencere dugmesi gereksiz.
+    const syncButton = (value: string): void => {
+      const effective = value === 'auto' ? undefined : value;
+      newWindowBtn.hidden = effective === undefined || effective === currentLanguage();
+    };
+    syncButton(current);
+    select.addEventListener('change', () => {
+      window.bitig.settings.set({ language: select.value as UiLanguage });
+      syncButton(select.value);
+    });
+
+    row.append(label, select, newWindowBtn);
+    section.append(desc, row);
+    return section;
+  }
+
+  private buildProfileSection(settings: BitigSettings): HTMLElement {
+    const section = this.buildSection(t('profiles.title'));
+
+    const desc = document.createElement('p');
+    desc.className = 'settings-desc';
+    desc.textContent = t('profiles.desc');
 
     const row = document.createElement('div');
     row.className = 'settings-row';
 
     const label = document.createElement('label');
     label.className = 'settings-label';
-    label.textContent = 'Default Profile';
+    label.textContent = t('profiles.default');
     label.htmlFor = 'settings-default-profile-select';
 
     const select = document.createElement('select');
@@ -345,11 +419,17 @@ export class SettingsPanel {
     for (const p of profiles) {
       const badge = document.createElement('div');
       badge.className = 'profile-badge';
-      badge.innerHTML = `
-        <span class="profile-badge-dot" style="background: ${p.color || '#7dd3fc'}"></span>
-        <span class="profile-badge-name">${p.name}</span>
-        <span class="profile-badge-cmd">${p.command}</span>
-      `;
+      if (p.color) badge.style.setProperty('--profile-color', p.color);
+      const badgeIcon = document.createElement('span');
+      badgeIcon.className = 'profile-badge-icon';
+      badgeIcon.innerHTML = icon('terminal');
+      const badgeName = document.createElement('span');
+      badgeName.className = 'profile-badge-name';
+      badgeName.textContent = p.name;
+      const badgeCmd = document.createElement('span');
+      badgeCmd.className = 'profile-badge-cmd';
+      badgeCmd.textContent = p.command;
+      badge.append(badgeIcon, badgeName, badgeCmd);
       profileList.appendChild(badge);
     }
 
@@ -375,6 +455,8 @@ export class SettingsPanel {
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.checked = checked;
+    input.setAttribute('role', 'switch');
+    input.setAttribute('aria-label', label);
 
     const slider = document.createElement('span');
     slider.className = 'bitig-switch-slider';
@@ -394,15 +476,15 @@ export class SettingsPanel {
   }
 
   private buildTerminalAdvancedSection(settings: BitigSettings): HTMLElement {
-    const section = this.buildSection('Terminal & Advanced Settings');
+    const section = this.buildSection(t('term.title'));
 
     const desc = document.createElement('p');
     desc.className = 'settings-desc';
-    desc.textContent = 'Terminal behavior, status bar, copy/paste ergonomics, and session persistence:';
+    desc.textContent = t('term.desc');
 
     // 1. Copy on Select
     const copyRow = this.buildToggleRow(
-      'Auto-Copy on Selection (PuTTY Style)',
+      t('term.copyOnSelect'),
       Boolean(settings.terminal.copyOnSelect),
       (checked) => {
         window.bitig.settings.set({ terminal: { copyOnSelect: checked } });
@@ -411,7 +493,7 @@ export class SettingsPanel {
 
     // 2. Paste on Right Click
     const pasteRow = this.buildToggleRow(
-      'Paste Directly on Right-Click (Skip Context Menu)',
+      t('term.pasteOnRightClick'),
       Boolean(settings.terminal.pasteOnRightClick),
       (checked) => {
         window.bitig.settings.set({ terminal: { pasteOnRightClick: checked } });
@@ -420,7 +502,7 @@ export class SettingsPanel {
 
     // 3. Confirm Before Close
     const confirmRow = this.buildToggleRow(
-      'Show Confirmation When Closing Active Sessions',
+      t('term.confirmClose'),
       settings.terminal.confirmBeforeClose !== false,
       (checked) => {
         window.bitig.settings.set({ terminal: { confirmBeforeClose: checked } });
@@ -429,7 +511,7 @@ export class SettingsPanel {
 
     // 4. Restore Session on Launch
     const restoreRow = this.buildToggleRow(
-      'Restore Previous Tabs & Panes on Startup',
+      t('term.restoreSession'),
       Boolean(settings.terminal.restoreSession),
       (checked) => {
         window.bitig.settings.set({ terminal: { restoreSession: checked } });
@@ -438,7 +520,7 @@ export class SettingsPanel {
 
     // 5. Show Status Bar
     const statusRow = this.buildToggleRow(
-      'Show Bottom Status Bar',
+      t('term.statusBar'),
       settings.terminal.showStatusBar !== false,
       (checked) => {
         window.bitig.settings.set({ terminal: { showStatusBar: checked } });
@@ -450,7 +532,7 @@ export class SettingsPanel {
     scrollRow.className = 'settings-row';
     const scrollLabel = document.createElement('label');
     scrollLabel.className = 'settings-label';
-    scrollLabel.textContent = 'Scrollback Buffer Size:';
+    scrollLabel.textContent = t('term.scrollback');
     const scrollSelect = document.createElement('select');
     scrollSelect.className = 'settings-select';
     const scrollOptions = [5000, 10000, 20000, 50000];
@@ -458,7 +540,7 @@ export class SettingsPanel {
     for (const val of scrollOptions) {
       const opt = document.createElement('option');
       opt.value = String(val);
-      opt.textContent = `${val.toLocaleString()} lines`;
+      opt.textContent = t('term.lines', { n: val.toLocaleString(currentLanguage()) });
       if (val === currentScroll) opt.selected = true;
       scrollSelect.appendChild(opt);
     }
@@ -469,7 +551,7 @@ export class SettingsPanel {
 
     // 7. Inline Suggestions (ghost text)
     const suggestRow = this.buildToggleRow(
-      'Inline Command Suggestions (Tab to accept)',
+      t('term.suggestions'),
       settings.terminal.inlineSuggestions !== false,
       (checked) => {
         window.bitig.settings.set({ terminal: { inlineSuggestions: checked } });
@@ -478,7 +560,7 @@ export class SettingsPanel {
 
     // 8. Shell Integration (OSC 7 -> live tab titles)
     const shellIntRow = this.buildToggleRow(
-      'Shell Integration (live working directory in tab titles)',
+      t('term.shellIntegration'),
       settings.terminal.shellIntegration !== false,
       (checked) => {
         window.bitig.settings.set({ terminal: { shellIntegration: checked } });
@@ -487,7 +569,7 @@ export class SettingsPanel {
 
     // 9. WebGL Hardware Acceleration
     const webglRow = this.buildToggleRow(
-      'WebGL GPU Hardware Acceleration (high FPS & reduced CPU usage)',
+      t('term.webgl'),
       settings.terminal.webglRenderer !== false,
       (checked) => {
         window.bitig.settings.set({ terminal: { webglRenderer: checked } });
@@ -499,16 +581,16 @@ export class SettingsPanel {
     contextMenuRow.className = 'settings-row';
     const contextMenuLabel = document.createElement('label');
     contextMenuLabel.className = 'settings-label';
-    contextMenuLabel.textContent = 'Windows Explorer Right-Click Menu:';
+    contextMenuLabel.textContent = t('term.explorer');
     const contextMenuBtn = document.createElement('button');
     contextMenuBtn.type = 'button';
     contextMenuBtn.className = 'settings-btn-secondary';
-    contextMenuBtn.textContent = 'Checking Status...';
+    contextMenuBtn.textContent = t('term.explorerChecking');
 
     const checkContextStatus = async (): Promise<void> => {
       try {
         const isRegistered = await window.bitig.workspace.isContextMenuRegistered();
-        contextMenuBtn.textContent = isRegistered ? 'Remove "Open in Bitig"' : 'Add "Open in Bitig"';
+        contextMenuBtn.textContent = isRegistered ? t('term.explorerRemove') : t('term.explorerAdd');
         contextMenuBtn.onclick = async () => {
           contextMenuBtn.disabled = true;
           await window.bitig.workspace.registerContextMenu(!isRegistered);
@@ -516,7 +598,7 @@ export class SettingsPanel {
           contextMenuBtn.disabled = false;
         };
       } catch {
-        contextMenuBtn.textContent = 'Add "Open in Bitig"';
+        contextMenuBtn.textContent = t('term.explorerAdd');
       }
     };
     void checkContextStatus();
@@ -539,195 +621,172 @@ export class SettingsPanel {
   }
 
   private buildAboutSection(): HTMLElement {
-    const section = this.buildSection('About Bitig & Updates');
+    const section = this.buildSection(t('about.title'));
 
-    // 1. Hero Brand Card
-    const heroCard = document.createElement('div');
-    heroCard.className = 'about-hero-card';
-    heroCard.innerHTML = `
-      <div class="about-hero-glow"></div>
-      <div class="about-hero-header">
-        <div class="about-logo-badge">
-          <span class="about-logo-icon">${icon('terminal')}</span>
-        </div>
-        <div class="about-hero-title-col">
-          <div class="about-hero-title-row">
-            <h3 class="about-app-title">Bitig Terminal</h3>
-            <span class="about-version-tag">
-              <span class="about-version-dot"></span>
-              v1.1.4 Stable
-            </span>
-          </div>
-          <p class="about-app-tagline">Customizable, GPU-Accelerated Local Windows Terminal Built from Scratch</p>
-        </div>
-      </div>
-      <div class="about-feature-pills">
-        <span class="about-pill">🔒 100% Local & Private</span>
-        <span class="about-pill">⚡ WebGL GPU Acceleration</span>
-        <span class="about-pill">🏛️ Otağ Workspaces</span>
-        <span class="about-pill">🚀 ConPTY Architecture</span>
-      </div>
-    `;
+    // Kimlik: logo, ad, surum, tek satirlik tanim ve ismin kokeni.
+    const hero = document.createElement('div');
+    hero.className = 'about-hero';
+    const logo = document.createElement('span');
+    logo.className = 'about-logo';
+    logo.innerHTML = icon('bitig');
+    const heroText = document.createElement('div');
+    heroText.className = 'about-hero-text';
+    const nameRow = document.createElement('div');
+    nameRow.className = 'about-name-row';
+    const name = document.createElement('span');
+    name.className = 'about-name';
+    name.textContent = 'Bitig';
+    const versionBadge = document.createElement('span');
+    versionBadge.className = 'bx-badge bx-badge--accent about-version';
+    void window.bitig.windowControls.appVersion().then((v) => {
+      versionBadge.textContent = `v${v}`;
+    });
+    nameRow.append(name, versionBadge);
+    const tagline = document.createElement('p');
+    tagline.className = 'about-tagline';
+    tagline.textContent = t('about.tagline');
+    const origin = document.createElement('p');
+    origin.className = 'about-origin';
+    origin.textContent = t('about.nameOrigin');
+    heroText.append(nameRow, tagline, origin);
+    hero.append(logo, heroText);
 
-    // 2. Live Update Hub Card
-    const updaterCard = document.createElement('div');
-    updaterCard.className = 'about-updater-card';
-    updaterCard.innerHTML = `
-      <div class="about-updater-header">
-        <div class="about-updater-icon-wrap" id="updater-status-icon">
-          ${icon('sparkle')}
-        </div>
-        <div class="about-updater-text-col">
-          <span class="about-updater-title" id="updater-title">Update Status</span>
-          <span class="about-updater-desc" id="updater-desc">Click to check for the latest releases.</span>
-        </div>
-        <button type="button" class="btn btn-primary about-updater-btn" id="updater-action-btn">
-          <span class="about-btn-icon">${icon('refresh')}</span> Check for Updates
-        </button>
-      </div>
-      <div class="about-progress-wrap hidden" id="updater-progress-wrap">
-        <div class="about-progress-bar" id="updater-progress-bar" style="width: 0%"></div>
-      </div>
-    `;
+    // Guncelleme karti
+    const updater = document.createElement('div');
+    updater.className = 'about-card about-updater';
+    const updaterText = document.createElement('div');
+    updaterText.className = 'about-card-text';
+    const titleText = document.createElement('span');
+    titleText.className = 'about-card-title';
+    titleText.textContent = t('about.update.title');
+    const descText = document.createElement('span');
+    descText.className = 'about-card-desc';
+    descText.textContent = t('about.update.idle');
+    updaterText.append(titleText, descText);
+    const checkBtn = document.createElement('button');
+    checkBtn.type = 'button';
+    checkBtn.className = 'bx-btn bx-btn--secondary';
+    const progressWrap = document.createElement('div');
+    progressWrap.className = 'about-progress hidden';
+    const progressBar = document.createElement('div');
+    progressBar.className = 'about-progress-bar';
+    progressWrap.appendChild(progressBar);
+    updater.append(updaterText, checkBtn, progressWrap);
 
-    const checkBtn = updaterCard.querySelector('#updater-action-btn') as HTMLButtonElement;
-    const titleText = updaterCard.querySelector('#updater-title') as HTMLSpanElement;
-    const descText = updaterCard.querySelector('#updater-desc') as HTMLSpanElement;
-    const progressWrap = updaterCard.querySelector('#updater-progress-wrap') as HTMLDivElement;
-    const progressBar = updaterCard.querySelector('#updater-progress-bar') as HTMLDivElement;
-
-    checkBtn.addEventListener('click', async () => {
+    const setButton = (label: string, iconName: string): void => {
+      checkBtn.innerHTML = icon(iconName);
+      const span = document.createElement('span');
+      span.textContent = label;
+      checkBtn.appendChild(span);
+    };
+    const setState = (title: string, desc: string): void => {
+      titleText.textContent = title;
+      descText.textContent = desc;
+    };
+    const runCheck = async (): Promise<void> => {
       checkBtn.disabled = true;
-      titleText.textContent = 'Checking for updates...';
-      descText.textContent = 'Querying GitHub Releases for new versions...';
+      setState(t('about.update.checking'), t('about.update.idle'));
       try {
         const res = await window.bitig.updater.check();
         checkBtn.disabled = false;
         if (res.status === 'available') {
-          titleText.textContent = `New Version Available: v${res.version || ''}`;
-          descText.textContent = 'New features and performance improvements are ready to download.';
-          checkBtn.innerHTML = `<span class="about-btn-icon">${icon('sparkle')}</span> Download Now`;
+          setState(t('about.update.available', { version: res.version ?? '' }), t('about.update.availableDesc'));
+          setButton(t('about.update.download'), 'play');
           checkBtn.onclick = async () => {
             checkBtn.disabled = true;
             await window.bitig.updater.download();
           };
         } else if (res.status === 'not-available') {
-          titleText.textContent = 'Bitig is Up to Date (v1.1.4)';
-          descText.textContent = 'You are running the latest stable version.';
-          checkBtn.innerHTML = `<span class="about-btn-icon">${icon('refresh')}</span> Check Again`;
+          setState(t('about.update.upToDate'), t('about.update.upToDateDesc'));
+          setButton(t('about.update.checkAgain'), 'refresh');
         } else if (res.status === 'error') {
-          titleText.textContent = 'Update Check Failed';
-          descText.textContent = res.error || 'Please check your internet connection.';
-          checkBtn.innerHTML = `<span class="about-btn-icon">${icon('refresh')}</span> Try Again`;
+          setState(t('about.update.failed'), res.error || t('about.update.failedDesc'));
+          setButton(t('about.update.retry'), 'refresh');
         }
       } catch (err) {
         checkBtn.disabled = false;
-        titleText.textContent = 'Error Occurred';
-        descText.textContent = (err as Error).message;
+        setState(t('about.update.failed'), (err as Error).message);
+        setButton(t('about.update.retry'), 'refresh');
       }
-    });
+    };
+    setButton(t('about.update.check'), 'refresh');
+    checkBtn.onclick = () => void runCheck();
 
     window.bitig.updater.onStatusChanged((status) => {
       if (status.status === 'downloading' && status.progress) {
         progressWrap.classList.remove('hidden');
         progressBar.style.width = `${status.progress.percent}%`;
-        titleText.textContent = `Downloading Update: ${Math.round(status.progress.percent)}%`;
-        const mbTransferred = (status.progress.transferred / (1024 * 1024)).toFixed(1);
-        const mbTotal = (status.progress.total / (1024 * 1024)).toFixed(1);
-        descText.textContent = `${mbTransferred} MB / ${mbTotal} MB downloaded.`;
+        setState(
+          t('about.update.downloading', { percent: Math.round(status.progress.percent) }),
+          t('about.update.downloadingDesc', {
+            done: (status.progress.transferred / (1024 * 1024)).toFixed(1),
+            total: (status.progress.total / (1024 * 1024)).toFixed(1)
+          })
+        );
         checkBtn.disabled = true;
-        checkBtn.innerHTML = `<span class="about-btn-icon">${icon('sparkle')}</span> Downloading...`;
       } else if (status.status === 'downloaded') {
         progressWrap.classList.add('hidden');
-        titleText.textContent = 'Update Ready to Install!';
-        descText.textContent = 'Verified release package. Restart Bitig to apply the update.';
+        setState(t('about.update.ready'), t('about.update.readyDesc'));
         checkBtn.disabled = false;
-        checkBtn.innerHTML = `<span class="about-btn-icon">${icon('sparkle')}</span> Restart & Apply`;
+        setButton(t('about.update.restart'), 'refresh');
+        checkBtn.className = 'bx-btn bx-btn--primary';
         checkBtn.onclick = () => window.bitig.updater.install();
       } else if (status.status === 'error') {
         progressWrap.classList.add('hidden');
-        titleText.textContent = 'Update Error';
-        descText.textContent = status.error || 'Failed to download update package.';
+        setState(t('about.update.error'), status.error || t('about.update.errorDesc'));
         checkBtn.disabled = false;
-        checkBtn.innerHTML = `<span class="about-btn-icon">${icon('refresh')}</span> Try Again`;
-        checkBtn.onclick = async () => {
-          checkBtn.disabled = true;
-          await window.bitig.updater.check();
-        };
+        setButton(t('about.update.retry'), 'refresh');
+        checkBtn.onclick = () => void runCheck();
       }
     });
 
-    // 3. Technical Specs Grid
-    const specsGrid = document.createElement('div');
-    specsGrid.className = 'about-specs-grid';
-    specsGrid.innerHTML = `
-      <div class="about-spec-card">
-        <span class="about-spec-label">Graphics Engine</span>
-        <span class="about-spec-val" style="color: #38bdf8;">WebGL 2.0 (GPU)</span>
-        <span class="about-spec-sub">High FPS & Zero CPU Spikes</span>
-      </div>
-      <div class="about-spec-card">
-        <span class="about-spec-label">PTY Core</span>
-        <span class="about-spec-val" style="color: #a78bfa;">Windows ConPTY</span>
-        <span class="about-spec-sub">Native Windows Console</span>
-      </div>
-      <div class="about-spec-card">
-        <span class="about-spec-label">Privacy</span>
-        <span class="about-spec-val" style="color: #4ade80;">100% Local / Offline</span>
-        <span class="about-spec-sub">Encrypted via DPAPI</span>
-      </div>
-      <div class="about-spec-card">
-        <span class="about-spec-label">Architecture</span>
-        <span class="about-spec-val" style="color: #f472b6;">x64 Windows NT</span>
-        <span class="about-spec-sub">Electron 43 & Node.js</span>
-      </div>
-    `;
+    // Baglantilar
+    const links = document.createElement('div');
+    links.className = 'about-links';
+    const linkCard = (title: string, sub: string, iconName: string, url: string): HTMLButtonElement => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'about-card about-link';
+      const iconEl = document.createElement('span');
+      iconEl.className = 'about-link-icon';
+      iconEl.innerHTML = icon(iconName);
+      const text = document.createElement('span');
+      text.className = 'about-card-text';
+      const tl = document.createElement('span');
+      tl.className = 'about-card-title';
+      tl.textContent = title;
+      const sl = document.createElement('span');
+      sl.className = 'about-card-desc';
+      sl.textContent = sub;
+      text.append(tl, sl);
+      btn.append(iconEl, text);
+      btn.addEventListener('click', () => void window.bitig.cockpit.openUrl(url));
+      return btn;
+    };
+    links.append(
+      linkCard(t('about.links.repo'), 'github.com/sametgurtuna/bitig', 'code', 'https://github.com/sametgurtuna/bitig'),
+      linkCard(
+        t('about.links.issues'),
+        t('about.links.issuesDesc'),
+        'alert',
+        'https://github.com/sametgurtuna/bitig/issues'
+      )
+    );
 
-    // 4. Links and Community Row
-    const linksGrid = document.createElement('div');
-    linksGrid.className = 'about-links-grid';
-    linksGrid.innerHTML = `
-      <button type="button" class="about-link-card" id="open-github-btn">
-        <span class="about-link-icon">${icon('code')}</span>
-        <div class="about-link-text">
-          <span class="about-link-title">GitHub Repository</span>
-          <span class="about-link-sub">Explore source code and star project</span>
-        </div>
-      </button>
-      <button type="button" class="about-link-card" id="open-issues-btn">
-        <span class="about-link-icon">${icon('edit')}</span>
-        <div class="about-link-text">
-          <span class="about-link-title">Report Issue / Request</span>
-          <span class="about-link-sub">Submit feedback or feature requests</span>
-        </div>
-      </button>
-    `;
+    const footer = document.createElement('p');
+    footer.className = 'about-footer';
+    footer.textContent = t('about.footer');
 
-    linksGrid.querySelector('#open-github-btn')?.addEventListener('click', () => {
-      void window.bitig.cockpit.openUrl('https://github.com/sametgurtuna/bitig');
-    });
-
-    linksGrid.querySelector('#open-issues-btn')?.addEventListener('click', () => {
-      void window.bitig.cockpit.openUrl('https://github.com/sametgurtuna/bitig/issues');
-    });
-
-    const footerText = document.createElement('div');
-    footerText.className = 'about-footer-info';
-    footerText.innerHTML = `
-      <span>Developed by <strong>Samet Gürtuna</strong> · Open source software licensed under MIT.</span>
-    `;
-
-    section.append(heroCard, updaterCard, specsGrid, linksGrid, footerText);
+    section.append(hero, updater, links, footer);
     return section;
   }
 
   private buildPluginsSection(): HTMLElement {
-    const section = this.buildSection('Plugins');
+    const section = this.buildSection(t('plugins.title'));
 
     const desc = document.createElement('p');
     desc.className = 'settings-desc';
-    desc.textContent =
-      'Extend Bitig with lightweight, sandboxed plugins located in %APPDATA%/Bitig/plugins/.';
+    desc.textContent = t('plugins.desc');
 
     const actionRow = document.createElement('div');
     actionRow.className = 'settings-actions-row';
@@ -735,7 +794,8 @@ export class SettingsPanel {
     const openDirBtn = document.createElement('button');
     openDirBtn.type = 'button';
     openDirBtn.className = 'settings-btn-secondary';
-    openDirBtn.innerHTML = icon('folder') + '<span>Open Plugins Folder</span>';
+    openDirBtn.innerHTML = icon('folder');
+    openDirBtn.append(t('plugins.openDir'));
     openDirBtn.addEventListener('click', () => {
       window.bitig.plugins.openDir();
     });
@@ -743,13 +803,17 @@ export class SettingsPanel {
     const reloadBtn = document.createElement('button');
     reloadBtn.type = 'button';
     reloadBtn.className = 'settings-btn-secondary';
-    reloadBtn.innerHTML = icon('refresh') + '<span>Reload Plugins</span>';
+    reloadBtn.innerHTML = icon('refresh');
+    reloadBtn.append(t('plugins.reload'));
 
     actionRow.append(openDirBtn, reloadBtn);
 
     const pluginListContainer = document.createElement('div');
     pluginListContainer.className = 'plugin-list-container';
-    pluginListContainer.innerHTML = '<span class="plugin-loading">Loading plugins...</span>';
+    const loadingEl = document.createElement('span');
+    loadingEl.className = 'plugin-loading';
+    loadingEl.textContent = t('plugins.loading');
+    pluginListContainer.appendChild(loadingEl);
 
     const renderPlugins = async (): Promise<void> => {
       try {
@@ -757,7 +821,10 @@ export class SettingsPanel {
         pluginListContainer.replaceChildren();
 
         if (plugins.length === 0) {
-          pluginListContainer.innerHTML = '<span class="plugin-empty">No plugins installed.</span>';
+          const emptyEl = document.createElement('span');
+          emptyEl.className = 'plugin-empty';
+          emptyEl.textContent = t('plugins.empty');
+          pluginListContainer.appendChild(emptyEl);
           return;
         }
 
@@ -784,7 +851,7 @@ export class SettingsPanel {
 
           const descEl = document.createElement('p');
           descEl.className = 'plugin-desc';
-          descEl.textContent = p.manifest.description || 'No description provided.';
+          descEl.textContent = p.manifest.description || t('plugins.noDesc');
 
           const meta = document.createElement('div');
           meta.className = 'plugin-meta';
@@ -792,7 +859,7 @@ export class SettingsPanel {
           if (p.manifest.author) {
             const author = document.createElement('span');
             author.className = 'plugin-author';
-            author.textContent = `Author: ${p.manifest.author}`;
+            author.textContent = t('plugins.author', { author: p.manifest.author });
             meta.appendChild(author);
           }
 
@@ -809,7 +876,10 @@ export class SettingsPanel {
             const errEl = document.createElement('span');
             errEl.className = 'plugin-error-badge';
             errEl.title = p.error;
-            errEl.innerHTML = icon('alert') + `<span>${p.error}</span>`;
+            errEl.innerHTML = icon('alert');
+            const errText = document.createElement('span');
+            errText.textContent = p.error;
+            errEl.appendChild(errText);
             meta.appendChild(errEl);
           }
 
@@ -824,6 +894,8 @@ export class SettingsPanel {
           const toggle = document.createElement('input');
           toggle.type = 'checkbox';
           toggle.checked = p.enabled;
+          toggle.setAttribute('role', 'switch');
+          toggle.setAttribute('aria-label', p.manifest.name);
 
           const slider = document.createElement('span');
           slider.className = 'bitig-switch-slider';
@@ -840,17 +912,21 @@ export class SettingsPanel {
           pluginListContainer.appendChild(card);
         }
       } catch (err) {
-        pluginListContainer.innerHTML = `<span class="plugin-error">Failed to load plugins: ${String(err)}</span>`;
+        const errorEl = document.createElement('span');
+        errorEl.className = 'plugin-error';
+        errorEl.textContent = t('plugins.loadFailed', { error: String(err) });
+        pluginListContainer.replaceChildren(errorEl);
       }
     };
 
     reloadBtn.addEventListener('click', async () => {
       reloadBtn.disabled = true;
-      reloadBtn.textContent = 'Reloading...';
+      reloadBtn.textContent = t('plugins.reloading');
       await window.bitig.plugins.reload();
       await renderPlugins();
       reloadBtn.disabled = false;
-      reloadBtn.innerHTML = icon('refresh') + '<span>Reload Plugins</span>';
+      reloadBtn.innerHTML = icon('refresh');
+      reloadBtn.append(t('plugins.reload'));
     });
 
     void renderPlugins();
@@ -860,12 +936,11 @@ export class SettingsPanel {
   }
 
   private buildKeybindingsSection(settings: BitigSettings): HTMLElement {
-    const section = this.buildSection('Keyboard Shortcuts');
+    const section = this.buildSection(t('kb.title'));
 
     const desc = document.createElement('p');
     desc.className = 'settings-desc';
-    desc.textContent =
-      'Customize keyboard shortcuts for terminal actions. Click a shortcut and press a new key combination to change it instantly.';
+    desc.textContent = t('kb.desc');
 
     section.appendChild(desc);
 
@@ -877,7 +952,7 @@ export class SettingsPanel {
 
       const catHeader = document.createElement('h4');
       catHeader.className = 'keybinding-cat-title';
-      catHeader.textContent = cat;
+      catHeader.textContent = t(`actionCategory.${cat}` as MessageKey);
       section.appendChild(catHeader);
 
       const table = document.createElement('div');
@@ -897,11 +972,11 @@ export class SettingsPanel {
 
         const name = document.createElement('span');
         name.className = 'keybinding-name';
-        name.textContent = def.name;
+        name.textContent = actionName(def);
 
         const actionDesc = document.createElement('span');
         actionDesc.className = 'keybinding-desc';
-        actionDesc.textContent = def.description;
+        actionDesc.textContent = actionDescription(def);
 
         info.append(name, actionDesc);
 
@@ -911,20 +986,25 @@ export class SettingsPanel {
         if (conflict) {
           const conflictBadge = document.createElement('span');
           conflictBadge.className = 'keybinding-conflict-badge';
-          conflictBadge.title = `This shortcut conflicts with another action: ${conflict.name}`;
-          conflictBadge.innerHTML = icon('alert') + `<span>Conflicts with ${conflict.name}</span>`;
+          const conflictText = t('kb.conflict', { name: actionName(conflict) });
+          conflictBadge.title = conflictText;
+          conflictBadge.innerHTML = icon('alert');
+          const conflictSpan = document.createElement('span');
+          conflictSpan.textContent = conflictText;
+          conflictBadge.appendChild(conflictSpan);
           controls.appendChild(conflictBadge);
         }
 
         const keyBtn = document.createElement('button');
         keyBtn.type = 'button';
         keyBtn.className = `keybinding-btn ${isRecording ? 'recording' : ''}`;
-        keyBtn.title = isRecording ? 'Press Esc to cancel' : 'Click to change';
+        keyBtn.title = isRecording ? t('kb.recordHint') : t('kb.changeHint');
 
         if (isRecording) {
-          keyBtn.innerHTML = '<span class="recording-pulse"></span> Waiting for key...';
+          keyBtn.innerHTML = '<span class="recording-pulse"></span>';
+          keyBtn.append(t('kb.recording'));
         } else {
-          keyBtn.textContent = currentKey;
+          keyBtn.appendChild(kbdKeys(currentKey));
         }
 
         keyBtn.addEventListener('click', (e) => {
@@ -940,7 +1020,8 @@ export class SettingsPanel {
           const resetBtn = document.createElement('button');
           resetBtn.type = 'button';
           resetBtn.className = 'keybinding-reset-btn';
-          resetBtn.title = `Reset to default (${def.defaultKeys})`;
+          resetBtn.title = t('kb.reset', { keys: def.defaultKeys });
+          resetBtn.setAttribute('aria-label', resetBtn.title);
           resetBtn.innerHTML = icon('undo');
           resetBtn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -962,7 +1043,7 @@ export class SettingsPanel {
   }
 
   private buildThemeSection(themes: BitigTheme[], settings: BitigSettings): HTMLElement {
-    const section = this.buildSection('Theme');
+    const section = this.buildSection(t('theme.title'));
 
     const grid = document.createElement('div');
     grid.className = 'theme-grid';
@@ -972,6 +1053,7 @@ export class SettingsPanel {
       card.className = 'theme-card';
       card.classList.toggle('active', theme.id === settings.activeTheme);
       card.type = 'button';
+      card.setAttribute('aria-pressed', String(theme.id === settings.activeTheme));
 
       const swatch = document.createElement('span');
       swatch.className = 'theme-swatch';
@@ -999,18 +1081,18 @@ export class SettingsPanel {
   }
 
   private buildFontSection(settings: BitigSettings): HTMLElement {
-    const section = this.buildSection('Font');
+    const section = this.buildSection(t('font.title'));
     const { fontFamily, fontSize } = settings.terminal;
 
     const familyRow = document.createElement('div');
     familyRow.className = 'settings-row';
     const familyLabel = document.createElement('label');
-    familyLabel.textContent = 'Family';
+    familyLabel.textContent = t('font.family');
 
     if (!this.fonts) {
       const loading = document.createElement('span');
       loading.className = 'settings-path-label';
-      loading.textContent = 'Loading fonts...';
+      loading.textContent = t('font.loading');
       familyRow.append(familyLabel, loading);
       section.appendChild(familyRow);
       return section;
@@ -1020,7 +1102,7 @@ export class SettingsPanel {
     select.className = 'settings-select';
     if (this.fonts.length === 0) {
       const option = document.createElement('option');
-      option.textContent = 'No fonts found';
+      option.textContent = t('font.none');
       select.appendChild(option);
       select.disabled = true;
     }
@@ -1052,7 +1134,7 @@ export class SettingsPanel {
       onCommit: (value) => window.bitig.settings.set({ terminal: { fontSize: value } })
     });
     const sizeLabel = document.createElement('label');
-    sizeLabel.textContent = 'Size';
+    sizeLabel.textContent = t('font.size');
     sizeRow.prepend(sizeLabel);
     section.appendChild(sizeRow);
 
@@ -1084,8 +1166,7 @@ export class SettingsPanel {
     if (selected && !selected.hasNerdGlyphs) {
       const notice = document.createElement('p');
       notice.className = 'font-notice';
-      notice.textContent =
-        "This font doesn't include Nerd Font icons; the icon row above will show empty boxes. If you use an icon-based prompt, you can install an icon-patched version from ";
+      notice.textContent = t('font.nerdNotice');
       const link = document.createElement('a');
       link.href = 'https://www.nerdfonts.com/';
       link.textContent = 'nerdfonts.com';
@@ -1102,7 +1183,7 @@ export class SettingsPanel {
   }
 
   private buildOpacitySection(settings: BitigSettings): HTMLElement {
-    const section = this.buildSection('Opacity');
+    const section = this.buildSection(t('opacity.title'));
 
     const { row } = this.buildSlider({
       min: 0.3,
@@ -1119,7 +1200,7 @@ export class SettingsPanel {
   }
 
   private buildBackgroundImageSection(settings: BitigSettings): HTMLElement {
-    const section = this.buildSection('Background Image');
+    const section = this.buildSection(t('bg.title'));
     const { backgroundImage, backgroundImageOpacity, backgroundImageFit } = settings.appearance;
 
     const pathRow = document.createElement('div');
@@ -1127,17 +1208,19 @@ export class SettingsPanel {
 
     const pathLabel = document.createElement('span');
     pathLabel.className = 'settings-path-label';
-    pathLabel.textContent = backgroundImage ?? 'Not selected';
+    pathLabel.textContent = backgroundImage ?? t('bg.none');
     pathLabel.title = backgroundImage ?? '';
 
     const browseBtn = document.createElement('button');
     browseBtn.className = 'settings-btn-secondary';
-    browseBtn.textContent = 'Browse...';
+    browseBtn.type = 'button';
+    browseBtn.textContent = t('bg.browse');
     browseBtn.addEventListener('click', () => void this.browseBackgroundImage());
 
     const clearBtn = document.createElement('button');
     clearBtn.className = 'settings-btn-secondary';
-    clearBtn.textContent = 'Clear';
+    clearBtn.type = 'button';
+    clearBtn.textContent = t('bg.clear');
     clearBtn.disabled = !backgroundImage;
     clearBtn.addEventListener('click', () => {
       window.bitig.settings.set({ appearance: { backgroundImage: null } });
@@ -1155,18 +1238,21 @@ export class SettingsPanel {
       onInput: (value) => this.appearance.previewBackgroundImageStyle(value, backgroundImageFit),
       onCommit: (value) => window.bitig.settings.set({ appearance: { backgroundImageOpacity: value } })
     });
+    const imageOpacityLabel = document.createElement('label');
+    imageOpacityLabel.textContent = t('bg.opacity');
+    opacityRow.prepend(imageOpacityLabel);
     section.appendChild(opacityRow);
 
     const fitRow = document.createElement('div');
     fitRow.className = 'settings-row';
     const fitLabel = document.createElement('label');
-    fitLabel.textContent = 'Fit';
+    fitLabel.textContent = t('bg.fit');
     const fitSelect = document.createElement('select');
     fitSelect.className = 'settings-select';
     for (const [value, label] of Object.entries(FIT_LABELS)) {
       const option = document.createElement('option');
       option.value = value;
-      option.textContent = label;
+      option.textContent = t(label);
       option.selected = value === backgroundImageFit;
       fitSelect.appendChild(option);
     }
@@ -1185,9 +1271,27 @@ export class SettingsPanel {
     section.className = 'settings-section settings-reset-section';
 
     const resetBtn = document.createElement('button');
-    resetBtn.className = 'settings-btn-secondary';
-    resetBtn.textContent = 'Reset to Defaults';
-    resetBtn.addEventListener('click', () => window.bitig.settings.reset());
+    resetBtn.type = 'button';
+    resetBtn.className = 'settings-btn-secondary settings-btn-danger';
+    resetBtn.textContent = t('settings.reset');
+    resetBtn.title = t('settings.resetConfirmMessage');
+    // Iki adimli onay: ilk tik silahlandirir, 3 sn icinde ikinci tik sifirlar.
+    let armTimer: ReturnType<typeof setTimeout> | undefined;
+    resetBtn.addEventListener('click', () => {
+      if (armTimer) {
+        clearTimeout(armTimer);
+        armTimer = undefined;
+        window.bitig.settings.reset();
+        return;
+      }
+      resetBtn.classList.add('is-armed');
+      resetBtn.textContent = t('settings.resetConfirmTitle');
+      armTimer = setTimeout(() => {
+        armTimer = undefined;
+        resetBtn.classList.remove('is-armed');
+        resetBtn.textContent = t('settings.reset');
+      }, 3000);
+    });
 
     section.appendChild(resetBtn);
     return section;
@@ -1246,15 +1350,14 @@ export class SettingsPanel {
   }
 
   private buildTelemetrySection(settings: BitigSettings): HTMLElement {
-    const section = this.buildSection('Notifications & Task Telemetry');
+    const section = this.buildSection(t('notify.title'));
 
     const desc = document.createElement('p');
     desc.className = 'settings-desc';
-    desc.textContent =
-      'Get a Windows desktop notification when a long-running command (build, test, etc.) finishes while Bitig is in the background.';
+    desc.textContent = t('notify.desc');
 
     const enableRow = this.buildToggleRow(
-      'Enable notifications for long-running tasks',
+      t('notify.enable'),
       settings.telemetry?.enableNotifications ?? true,
       (checked) => {
         window.bitig.settings.set({
@@ -1268,25 +1371,25 @@ export class SettingsPanel {
 
     const thresholdLabel = document.createElement('label');
     thresholdLabel.className = 'settings-label';
-    thresholdLabel.textContent = 'Notification Threshold:';
+    thresholdLabel.textContent = t('notify.threshold');
 
     const thresholdSelect = document.createElement('select');
     thresholdSelect.className = 'settings-select';
 
     const thresholds = [
-      { ms: 3000, label: '3 seconds' },
-      { ms: 5000, label: '5 seconds (Default)' },
-      { ms: 10000, label: '10 seconds' },
-      { ms: 30000, label: '30 seconds' },
-      { ms: 60000, label: '1 minute' }
+      { ms: 3000, label: t('notify.seconds', { n: 3 }) },
+      { ms: 5000, label: t('notify.default', { label: t('notify.seconds', { n: 5 }) }) },
+      { ms: 10000, label: t('notify.seconds', { n: 10 }) },
+      { ms: 30000, label: t('notify.seconds', { n: 30 }) },
+      { ms: 60000, label: t('notify.minute') }
     ];
 
     const currentThreshold = settings.telemetry?.notificationThresholdMs ?? 5000;
-    for (const t of thresholds) {
+    for (const threshold of thresholds) {
       const opt = document.createElement('option');
-      opt.value = String(t.ms);
-      opt.textContent = t.label;
-      if (t.ms === currentThreshold) opt.selected = true;
+      opt.value = String(threshold.ms);
+      opt.textContent = threshold.label;
+      if (threshold.ms === currentThreshold) opt.selected = true;
       thresholdSelect.appendChild(opt);
     }
 
@@ -1302,16 +1405,15 @@ export class SettingsPanel {
   }
 
   private buildCockpitSection(settings: BitigSettings): HTMLElement {
-    const section = this.buildSection('Developer Cockpit');
+    const section = this.buildSection(t('cockpit.title'));
 
     const desc = document.createElement('p');
     desc.className = 'settings-desc';
-    desc.textContent =
-      'Catch live server ports in the tab title, open file/line links in your editor, and block accidental secret-key leaks.';
+    desc.textContent = t('cockpit.desc');
 
     // 1. Live Port Sniffer
     const portRow = this.buildToggleRow(
-      'Live Port Sniffer (Detect active dev servers)',
+      t('cockpit.ports'),
       settings.cockpit?.enablePortSniffer ?? true,
       (checked) => {
         window.bitig.settings.set({
@@ -1322,7 +1424,7 @@ export class SettingsPanel {
 
     // 2. Secret Shield
     const shieldRow = this.buildToggleRow(
-      'Secret Shield (Mask tokens & sensitive keys)',
+      t('cockpit.shield'),
       settings.cockpit?.enableSecretShield ?? true,
       (checked) => {
         window.bitig.settings.set({
@@ -1333,7 +1435,7 @@ export class SettingsPanel {
 
     // 3. Open in Editor
     const editorRow = this.buildToggleRow(
-      'Open File/Line Links in Code Editor',
+      t('cockpit.editor'),
       settings.cockpit?.openLinksInEditor ?? true,
       (checked) => {
         window.bitig.settings.set({
@@ -1347,18 +1449,17 @@ export class SettingsPanel {
   }
 
   private buildBilgeAiSection(settings: BitigSettings): HTMLElement {
-    const section = this.buildSection('Bitig Bilge (AI Assistant - Ctrl+I)');
+    const section = this.buildSection(t('ai.title'));
 
     const desc = document.createElement('p');
     desc.className = 'settings-desc';
-    desc.textContent =
-      'Configure a local model (Ollama) or your own API key (OpenAI, Claude, Gemini, DeepSeek) for natural-language command generation and error analysis.';
+    desc.textContent = t('ai.desc');
 
     const ai = settings.ai || DEFAULT_AI_SETTINGS;
 
     // 1. Enable
     const enableRow = this.buildToggleRow(
-      'Enable Bitig Bilge AI Assistant',
+      t('ai.enable'),
       ai.enabled,
       (checked) => {
         window.bitig.settings.set({ ai: { enabled: checked } });
@@ -1370,18 +1471,18 @@ export class SettingsPanel {
     providerRow.className = 'settings-row';
     const providerLabel = document.createElement('label');
     providerLabel.className = 'settings-label';
-    providerLabel.textContent = 'AI Provider:';
+    providerLabel.textContent = t('ai.provider');
 
     const providerSelect = document.createElement('select');
     providerSelect.className = 'settings-select';
 
     const providers: { id: AiProviderType; name: string }[] = [
-      { id: 'ollama', name: 'Ollama (100% Local / Private)' },
+      { id: 'ollama', name: t('ai.provider.ollama') },
       { id: 'openai', name: 'OpenAI (GPT-4o / GPT-4o-mini)' },
       { id: 'anthropic', name: 'Anthropic (Claude 3.5 Haiku / Sonnet)' },
       { id: 'gemini', name: 'Google Gemini (Gemini 1.5 Flash)' },
       { id: 'deepseek', name: 'DeepSeek (DeepSeek Coder / Chat)' },
-      { id: 'custom', name: 'Custom (OpenAI-Compatible Server)' }
+      { id: 'custom', name: t('ai.provider.custom') }
     ];
 
     for (const p of providers) {
@@ -1426,12 +1527,12 @@ export class SettingsPanel {
     endpointRow.className = 'settings-row';
     const endpointLabel = document.createElement('label');
     endpointLabel.className = 'settings-label';
-    endpointLabel.textContent = 'API Endpoint URL:';
+    endpointLabel.textContent = t('ai.endpoint');
     const endpointInput = document.createElement('input');
     endpointInput.type = 'text';
     endpointInput.className = 'settings-input';
     endpointInput.value = ai.endpoint;
-    endpointInput.placeholder = 'http://localhost:11434 or https://api.openai.com/v1';
+    endpointInput.placeholder = t('ai.endpointPlaceholder');
     endpointInput.addEventListener('change', () => {
       window.bitig.settings.set({ ai: { endpoint: endpointInput.value.trim() } });
     });
@@ -1442,12 +1543,12 @@ export class SettingsPanel {
     keyRow.className = 'settings-row';
     const keyLabel = document.createElement('label');
     keyLabel.className = 'settings-label';
-    keyLabel.textContent = 'API Key (BYOK):';
+    keyLabel.textContent = t('ai.key');
     const keyInput = document.createElement('input');
     keyInput.type = 'password';
     keyInput.className = 'settings-input';
     keyInput.value = ai.apiKey;
-    keyInput.placeholder = ai.provider === 'ollama' ? 'No API key required for Ollama' : 'sk-...';
+    keyInput.placeholder = ai.provider === 'ollama' ? t('ai.keyNone') : 'sk-...';
     keyInput.disabled = ai.provider === 'ollama';
     keyInput.addEventListener('change', () => {
       window.bitig.settings.set({ ai: { apiKey: keyInput.value.trim() } });
@@ -1455,14 +1556,14 @@ export class SettingsPanel {
     keyRow.append(keyLabel, keyInput);
     const keyHint = document.createElement('p');
     keyHint.className = 'settings-desc settings-hint-tight';
-    keyHint.textContent = 'Stored encrypted on disk via Windows (safeStorage/DPAPI), never as plaintext.';
+    keyHint.textContent = t('ai.keyHint');
 
     // 5. Model name
     const modelRow = document.createElement('div');
     modelRow.className = 'settings-row';
     const modelLabel = document.createElement('label');
     modelLabel.className = 'settings-label';
-    modelLabel.textContent = 'Model Name:';
+    modelLabel.textContent = t('ai.model');
     const modelInput = document.createElement('input');
     modelInput.type = 'text';
     modelInput.className = 'settings-input';
@@ -1484,7 +1585,7 @@ export class SettingsPanel {
       onCommit: (value) => window.bitig.settings.set({ ai: { temperature: value } })
     });
     const temperatureLabel = document.createElement('label');
-    temperatureLabel.textContent = 'Temperature:';
+    temperatureLabel.textContent = t('ai.temperature');
     temperatureRow.prepend(temperatureLabel);
 
     // 7. Test button
@@ -1493,14 +1594,15 @@ export class SettingsPanel {
     const testBtn = document.createElement('button');
     testBtn.type = 'button';
     testBtn.className = 'settings-btn-secondary';
-    testBtn.innerHTML = icon('zap') + '<span>Test Connection</span>';
+    testBtn.innerHTML = icon('zap');
+    testBtn.append(t('ai.test'));
 
     const testResult = document.createElement('span');
     testResult.className = 'ai-test-result';
 
     testBtn.addEventListener('click', async () => {
       testBtn.disabled = true;
-      testResult.textContent = 'Testing...';
+      testResult.textContent = t('ai.testing');
       testResult.className = 'ai-test-result loading';
       try {
         const res = await window.bitig.ai.testConnection();
@@ -1509,7 +1611,7 @@ export class SettingsPanel {
         testResult.className = `ai-test-result ${res.success ? 'success' : 'error'}`;
       } catch (err) {
         testBtn.disabled = false;
-        testResult.textContent = `Error: ${(err as Error).message}`;
+        testResult.textContent = t('ai.testError', { message: (err as Error).message });
         testResult.className = 'ai-test-result error';
       }
     });

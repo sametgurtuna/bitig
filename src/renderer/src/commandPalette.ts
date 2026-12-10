@@ -1,327 +1,404 @@
-import { ACTION_DEFINITIONS } from '../../shared/actionTypes';
+import { ACTION_DEFINITIONS, type ActionCategory } from '../../shared/actionTypes';
+import type { BitigSnippet } from '../../shared/snippetTypes';
+import type { MessageKey } from '../../shared/i18n/en';
 import { fuzzyScore } from './fuzzy';
 import type { TabStore } from './tabs';
 import type { AppearanceController } from './appearance';
 import type { KeybindingManager } from './keybindings';
 import type { PluginRuntime } from './pluginRuntime';
+import { icon, type IconName } from './icons';
+import { ModalShell, emptyState, highlight, kbdKeys } from './modal';
+import { actionDescription, actionName, t } from './i18n';
+
+type PaletteGroup = 'recent' | 'commands' | 'tabs' | 'profiles' | 'themes' | 'betik';
 
 export interface PaletteItem {
   id: string;
   title: string;
   subtitle?: string;
-  category: 'Actions' | 'Tabs' | 'Profiles' | 'Themes' | 'Betik';
+  group: Exclude<PaletteGroup, 'recent'>;
+  icon: IconName;
   shortcut?: string;
-  icon?: string;
+  /** Aramada baslikla birlikte eslenen ek metin (aciklama, komut vb.). */
+  keywords?: string;
   action: () => void | Promise<void>;
 }
 
+interface Scope {
+  prefix: string;
+  group: Exclude<PaletteGroup, 'recent'>;
+  label: MessageKey;
+}
+
 /**
- * Evrensel Komut Paleti (Ctrl+Shift+P):
- * Tum terminal eylemleri, sekmeler, profiller ve temalar arasinda fuzzy arama ve aninda calistirma saglar.
+ * Onekler paleti tek giris noktasina cevirir: sekmeler, profiller, temalar
+ * ve Betik sablonlari ayri modallere gitmeden buradan bulunur.
+ */
+const SCOPES: Scope[] = [
+  { prefix: '>', group: 'commands', label: 'palette.group.commands' },
+  { prefix: '@', group: 'tabs', label: 'palette.group.tabs' },
+  { prefix: '!', group: 'profiles', label: 'palette.group.profiles' },
+  { prefix: '~', group: 'themes', label: 'palette.group.themes' },
+  { prefix: '#', group: 'betik', label: 'palette.group.betik' }
+];
+
+const GROUP_ORDER: Exclude<PaletteGroup, 'recent'>[] = ['commands', 'tabs', 'profiles', 'betik', 'themes'];
+const CATEGORY_ICONS: Record<ActionCategory, IconName> = {
+  Tabs: 'terminal',
+  Panes: 'splitH',
+  'View & Search': 'search',
+  Application: 'zap'
+};
+const RECENT_KEY = 'bitig.palette.recent';
+const MAX_RECENT = 6;
+const MAX_RESULTS = 80;
+
+interface RenderEntry {
+  item: PaletteItem;
+  indices: number[];
+}
+
+/**
+ * Evrensel Komut Paleti (Ctrl+Shift+P).
  */
 export class CommandPalette {
-  private isOpen = false;
-  private readonly backdropEl: HTMLDivElement;
-  private readonly modalEl: HTMLDivElement;
+  private readonly shell: ModalShell;
   private readonly inputEl: HTMLInputElement;
+  private readonly scopeEl: HTMLSpanElement;
   private readonly listEl: HTMLDivElement;
   private items: PaletteItem[] = [];
-  private filteredItems: PaletteItem[] = [];
+  private visible: RenderEntry[] = [];
   private selectedIndex = 0;
+  private snippets: BitigSnippet[] = [];
 
   constructor(
-    private readonly rootEl: HTMLElement,
+    rootEl: HTMLElement,
     private readonly tabStore: TabStore,
     private readonly appearance: AppearanceController,
     private readonly keybindings: KeybindingManager,
-    private readonly onOpenSettings: () => void,
-    private readonly onOpenBetik: () => void,
-    private readonly onOpenHistory: () => void,
-    private readonly onOpenBilge?: () => void,
-    private readonly onOpenWorkspace?: () => void,
+    private readonly onOpenSnippet: (snippet: BitigSnippet) => void,
     private readonly pluginRuntime?: PluginRuntime
   ) {
-    this.backdropEl = document.createElement('div');
-    this.backdropEl.className = 'palette-backdrop hidden';
+    this.shell = new ModalShell(rootEl, {
+      className: 'palette-modal',
+      size: 'md',
+      hints: [
+        [['↑', '↓'], t('common.navigate')],
+        [['Enter'], t('common.run')],
+        [['>', '@', '!', '#', '~'], t('palette.hint.scopes')]
+      ]
+    });
 
-    this.modalEl = document.createElement('div');
-    this.modalEl.className = 'palette-modal';
-
-    const header = document.createElement('div');
-    header.className = 'palette-header';
-
-    const searchIcon = document.createElement('span');
-    searchIcon.className = 'palette-search-icon';
-    searchIcon.innerHTML = `
-      <svg viewBox="0 0 16 16" width="14" height="14" fill="currentColor">
-        <path d="M11.742 10.344a6.5 6.5 0 1 0-1.397 1.398h-.001c.03.04.062.078.098.115l3.85 3.85a1 1 0 0 0 1.415-1.414l-3.85-3.85a1.007 1.007 0 0 0-.115-.1zM12 6.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 0 1 11 0z"/>
-      </svg>
-    `;
-
+    const searchRow = document.createElement('div');
+    searchRow.className = 'bx-search-row';
+    searchRow.innerHTML = icon('search');
+    this.scopeEl = document.createElement('span');
+    this.scopeEl.className = 'palette-scope hidden';
     this.inputEl = document.createElement('input');
     this.inputEl.type = 'text';
-    this.inputEl.className = 'palette-input';
-    this.inputEl.placeholder = 'Search commands, actions, tabs, or themes...';
+    this.inputEl.placeholder = t('palette.placeholder');
     this.inputEl.spellcheck = false;
-
-    header.append(searchIcon, this.inputEl);
+    this.inputEl.setAttribute('aria-label', t('palette.placeholder'));
+    searchRow.append(this.scopeEl, this.inputEl);
 
     this.listEl = document.createElement('div');
-    this.listEl.className = 'palette-list';
+    this.listEl.className = 'bx-list';
+    this.listEl.setAttribute('role', 'listbox');
 
-    this.modalEl.append(header, this.listEl);
-    this.backdropEl.appendChild(this.modalEl);
-    this.rootEl.appendChild(this.backdropEl);
+    this.shell.body.append(searchRow, this.listEl);
 
-    this.inputEl.addEventListener('input', () => this.handleFilter());
+    this.inputEl.addEventListener('input', () => this.refresh());
     this.inputEl.addEventListener('keydown', (e) => this.handleKeydown(e));
-    this.backdropEl.addEventListener('click', (e) => {
-      if (e.target === this.backdropEl) this.close();
-    });
   }
 
   toggle(): void {
-    if (this.isOpen) this.close();
-    else this.open();
+    if (this.shell.isOpen) this.shell.close();
+    else void this.open();
   }
 
-  open(): void {
-    this.isOpen = true;
+  /** `prefix` verilirse palet o kapsamla acilir (or. '@' sekme listesi). */
+  async open(prefix = ''): Promise<void> {
+    try {
+      this.snippets = await window.bitig.snippets.list();
+    } catch {
+      this.snippets = [];
+    }
     this.collectItems();
-    this.inputEl.value = '';
-    this.filteredItems = [...this.items];
-    this.selectedIndex = 0;
-    this.renderList();
-
-    this.backdropEl.classList.remove('hidden');
-    this.inputEl.focus();
+    this.inputEl.value = prefix;
+    this.refresh();
+    this.shell.open(this.inputEl);
   }
 
   close(): void {
-    this.isOpen = false;
-    this.backdropEl.classList.add('hidden');
+    this.shell.close();
   }
+
+  // ---------------------------------------------------------------------
+  // Ogeler
+  // ---------------------------------------------------------------------
 
   private collectItems(): void {
     const items: PaletteItem[] = [];
 
-    // 1. Bitig Eylemleri
     for (const def of ACTION_DEFINITIONS) {
-      if (def.id === 'palette.toggle') continue; // Kendi kendini tetiklemesin
-
-      let action: () => void | Promise<void> = () => {};
-      if (def.id === 'tab.new') action = () => this.tabStore.createTab();
-      else if (def.id === 'tab.close') action = () => this.tabStore.closeTab('');
-      else if (def.id === 'pane.splitRight') action = () => this.tabStore.splitActivePane('row');
-      else if (def.id === 'pane.splitDown') action = () => this.tabStore.splitActivePane('column');
-      else if (def.id === 'pane.close') action = () => this.tabStore.closeActivePane();
-      else if (def.id === 'pane.zoom') action = () => this.tabStore.toggleZoomActivePane();
-      else if (def.id === 'pane.navigateLeft') action = () => this.tabStore.navigateActivePane('left');
-      else if (def.id === 'pane.navigateRight') action = () => this.tabStore.navigateActivePane('right');
-      else if (def.id === 'pane.navigateUp') action = () => this.tabStore.navigateActivePane('up');
-      else if (def.id === 'pane.navigateDown') action = () => this.tabStore.navigateActivePane('down');
-      else if (def.id === 'terminal.search') action = () => this.tabStore.toggleSearch();
-      else if (def.id === 'history.search') action = () => this.onOpenHistory();
-      else if (def.id === 'theme.cycle') action = () => this.appearance.cycleTheme();
-      else if (def.id === 'settings.toggle') action = () => this.onOpenSettings();
-      else if (def.id === 'betik.toggle') action = () => this.onOpenBetik();
-      else if (def.id === 'workspace.manage') action = () => this.onOpenWorkspace?.();
-      else if (def.id === 'ai.prompt') action = () => this.onOpenBilge?.();
-
+      // Palet kendini, profil kisayollari da (asagida "profiller" grubunda) tekrar listelemesin.
+      if (def.id === 'palette.toggle' || def.id.startsWith('profile.open')) continue;
+      const handler = this.keybindings.getHandler(def.id);
+      if (!handler) continue;
       items.push({
         id: `action:${def.id}`,
-        title: def.name,
-        subtitle: def.description,
-        category: 'Actions',
+        title: actionName(def),
+        subtitle: actionDescription(def),
+        group: 'commands',
+        icon: CATEGORY_ICONS[def.category],
         shortcut: this.keybindings.getBinding(def.id) || def.defaultKeys,
-        action
+        action: handler
       });
     }
 
-    // 2. Open tabs
-    const tabs = this.tabStore.getTabsInfo();
-    for (const tab of tabs) {
+    for (const pa of this.pluginRuntime?.getActions() ?? []) {
+      items.push({
+        id: `plugin:${pa.actionId}`,
+        title: pa.name,
+        subtitle: pa.description || t('palette.pluginAction'),
+        group: 'commands',
+        icon: 'plug',
+        shortcut: pa.defaultKeys,
+        action: () => window.bitig.plugins.executeAction(pa.actionId)
+      });
+    }
+
+    for (const tab of this.tabStore.getTabsInfo()) {
       items.push({
         id: `tab:${tab.id}`,
-        title: `Switch to Tab: ${tab.title}`,
-        subtitle: tab.active ? 'Currently active tab' : 'Focus this tab',
-        category: 'Tabs',
+        title: tab.title,
+        subtitle: tab.active ? t('palette.tab.active') : t('palette.tab.switch'),
+        group: 'tabs',
+        icon: 'window',
         action: () => this.tabStore.switchToTab(tab.id)
       });
     }
 
-    // 3. Shell profiles
-    const profiles = this.tabStore.getProfiles();
-    for (const profile of profiles) {
+    this.tabStore.getProfiles().forEach((profile, index) => {
       items.push({
         id: `profile:${profile.id}`,
-        title: `Open New Tab: ${profile.name}`,
+        title: t('palette.profile.open', { name: profile.name }),
         subtitle: profile.command,
-        category: 'Profiles',
+        group: 'profiles',
+        icon: 'terminal',
+        shortcut: index < 9 ? `Ctrl+Shift+${index + 1}` : undefined,
+        keywords: profile.name,
         action: () => this.tabStore.createTab(profile.id)
       });
-    }
+    });
 
-    // 4. Themes
-    const themes = this.appearance.getState()?.themes || [];
-    for (const theme of themes) {
+    const state = this.appearance.getState();
+    for (const theme of state?.themes ?? []) {
+      const isActive = state?.settings.activeTheme === theme.id;
       items.push({
         id: `theme:${theme.id}`,
-        title: `Theme: ${theme.name}`,
-        subtitle: theme.author ? `Author: ${theme.author}` : 'Terminal Theme',
-        category: 'Themes',
+        title: theme.name,
+        subtitle: isActive ? t('palette.theme.active') : theme.author,
+        group: 'themes',
+        icon: 'palette',
         action: () => window.bitig.settings.set({ activeTheme: theme.id })
       });
     }
 
-    // 5. Dynamic Plugin Actions
-    if (this.pluginRuntime) {
-      const pluginActions = this.pluginRuntime.getActions();
-      for (const pa of pluginActions) {
-        items.push({
-          id: `plugin:${pa.actionId}`,
-          title: pa.name,
-          subtitle: pa.description || 'Plugin Action',
-          category: 'Actions',
-          shortcut: pa.defaultKeys,
-          action: () => window.bitig.plugins.executeAction(pa.actionId)
-        });
-      }
+    for (const snippet of this.snippets) {
+      items.push({
+        id: `betik:${snippet.id}`,
+        title: snippet.name,
+        subtitle: snippet.template,
+        group: 'betik',
+        icon: 'book',
+        keywords: `${snippet.description} ${(snippet.tags || []).join(' ')}`,
+        action: () => this.onOpenSnippet(snippet)
+      });
     }
 
     this.items = items;
   }
 
-  private handleFilter(): void {
-    const query = this.inputEl.value.trim();
+  // ---------------------------------------------------------------------
+  // Filtreleme
+  // ---------------------------------------------------------------------
+
+  private parseQuery(): { scope: Scope | null; query: string } {
+    const raw = this.inputEl.value;
+    const scope = SCOPES.find((s) => raw.startsWith(s.prefix)) ?? null;
+    return { scope, query: (scope ? raw.slice(scope.prefix.length) : raw).trim() };
+  }
+
+  private refresh(): void {
+    const { scope, query } = this.parseQuery();
+    this.scopeEl.classList.toggle('hidden', !scope);
+    if (scope) this.scopeEl.textContent = t(scope.label);
+
+    const pool = scope ? this.items.filter((i) => i.group === scope.group) : this.items;
+    const sections: { group: PaletteGroup; entries: RenderEntry[] }[] = [];
+
     if (!query) {
-      this.filteredItems = [...this.items];
-    } else {
-      const scored: { item: PaletteItem; score: number }[] = [];
-      for (const item of this.items) {
-        const textToMatch = `${item.title} ${item.subtitle || ''} ${item.category}`;
-        const res = fuzzyScore(query, textToMatch);
-        if (res.matches) {
-          scored.push({ item, score: res.score });
-        }
+      if (!scope) {
+        const recentIds = loadRecent();
+        const recent = recentIds
+          .map((id) => this.items.find((i) => i.id === id))
+          .filter((i): i is PaletteItem => Boolean(i));
+        if (recent.length > 0) sections.push({ group: 'recent', entries: recent.map(toEntry) });
+        // Kapsamsiz bos sorguda betik/tema listesi kalabalik yapmasin: yalnizca komutlar.
+        const recentSet = new Set(recentIds);
+        sections.push({
+          group: 'commands',
+          entries: pool.filter((i) => i.group === 'commands' && !recentSet.has(i.id)).map(toEntry)
+        });
+      } else {
+        sections.push({ group: scope.group, entries: pool.map(toEntry) });
       }
-      scored.sort((a, b) => b.score - a.score);
-      this.filteredItems = scored.map((s) => s.item);
+    } else {
+      const scored = pool
+        .map((item) => {
+          const byTitle = fuzzyScore(query, item.title);
+          const byRest = fuzzyScore(query, `${item.subtitle ?? ''} ${item.keywords ?? ''}`);
+          const score = Math.max(byTitle.matches ? byTitle.score + 8 : -Infinity, byRest.matches ? byRest.score - 6 : -Infinity);
+          return { item, indices: byTitle.matches ? byTitle.highlightIndices : [], score };
+        })
+        .filter((r) => r.score > -Infinity)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, MAX_RESULTS);
+      // Sonuclari gruplara dagit ama en iyi eslesmenin grubu once gelsin.
+      const groupsByBest: Exclude<PaletteGroup, 'recent'>[] = [];
+      for (const r of scored) if (!groupsByBest.includes(r.item.group)) groupsByBest.push(r.item.group);
+      for (const g of GROUP_ORDER) if (!groupsByBest.includes(g)) groupsByBest.push(g);
+      for (const group of groupsByBest) {
+        const entries = scored.filter((r) => r.item.group === group).map(({ item, indices }) => ({ item, indices }));
+        if (entries.length > 0) sections.push({ group, entries });
+      }
     }
 
+    this.render(sections, Boolean(scope));
+  }
+
+  private render(sections: { group: PaletteGroup; entries: RenderEntry[] }[], scoped: boolean): void {
+    this.listEl.replaceChildren();
+    this.visible = [];
     this.selectedIndex = 0;
-    this.renderList();
+
+    const total = sections.reduce((n, s) => n + s.entries.length, 0);
+    if (total === 0) {
+      this.listEl.appendChild(emptyState(t('palette.empty'), t('palette.emptyDesc')));
+      return;
+    }
+
+    for (const section of sections) {
+      if (!scoped || sections.length > 1) {
+        const header = document.createElement('div');
+        header.className = 'bx-list-group';
+        header.textContent = t(`palette.group.${section.group}` as MessageKey);
+        this.listEl.appendChild(header);
+      }
+      for (const entry of section.entries) {
+        const index = this.visible.length;
+        this.visible.push(entry);
+        this.listEl.appendChild(this.renderRow(entry, index));
+      }
+    }
+    this.renderSelection();
+  }
+
+  private renderRow({ item, indices }: RenderEntry, index: number): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'bx-row';
+    row.setAttribute('role', 'option');
+
+    const rowIcon = document.createElement('span');
+    rowIcon.className = 'bx-row-icon';
+    rowIcon.innerHTML = icon(item.icon);
+
+    const main = document.createElement('div');
+    main.className = 'bx-row-main';
+    const title = document.createElement('div');
+    title.className = 'bx-row-title';
+    title.appendChild(highlight(item.title, indices));
+    main.appendChild(title);
+    if (item.subtitle) {
+      const sub = document.createElement('div');
+      sub.className = 'bx-row-sub';
+      sub.textContent = item.subtitle;
+      main.appendChild(sub);
+    }
+    row.append(rowIcon, main);
+
+    if (item.shortcut) {
+      const meta = document.createElement('div');
+      meta.className = 'bx-row-meta palette-shortcut';
+      meta.appendChild(kbdKeys(item.shortcut));
+      row.appendChild(meta);
+    }
+
+    row.addEventListener('mousemove', () => {
+      if (this.selectedIndex === index) return;
+      this.selectedIndex = index;
+      this.renderSelection(false);
+    });
+    row.addEventListener('click', () => this.run(item));
+    return row;
+  }
+
+  private renderSelection(scroll = true): void {
+    this.listEl.querySelectorAll<HTMLElement>('.bx-row').forEach((el, idx) => {
+      const active = idx === this.selectedIndex;
+      el.classList.toggle('is-active', active);
+      el.setAttribute('aria-selected', String(active));
+      if (active && scroll) el.scrollIntoView({ block: 'nearest' });
+    });
   }
 
   private handleKeydown(event: KeyboardEvent): void {
-    if (event.key === 'ArrowDown') {
+    const count = this.visible.length;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      if (this.filteredItems.length > 0) {
-        this.selectedIndex = (this.selectedIndex + 1) % this.filteredItems.length;
-        this.renderList();
-        this.scrollSelectedIntoView();
-      }
+      if (count === 0) return;
+      this.selectedIndex = (this.selectedIndex + (event.key === 'ArrowDown' ? 1 : -1) + count) % count;
+      this.renderSelection();
       return;
     }
-
-    if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      if (this.filteredItems.length > 0) {
-        this.selectedIndex =
-          (this.selectedIndex - 1 + this.filteredItems.length) % this.filteredItems.length;
-        this.renderList();
-        this.scrollSelectedIntoView();
-      }
-      return;
-    }
-
     if (event.key === 'Enter') {
       event.preventDefault();
-      const selected = this.filteredItems[this.selectedIndex];
-      if (selected) {
-        this.close();
-        void selected.action();
-      }
+      const selected = this.visible[this.selectedIndex];
+      if (selected) this.run(selected.item);
       return;
     }
-
-    if (event.key === 'Escape') {
+    // Kapsam cipi gorunurken bos sorguda Backspace kapsami kaldirir.
+    if (event.key === 'Backspace' && this.inputEl.value.length === 1 && this.parseQuery().scope) {
       event.preventDefault();
-      this.close();
+      this.inputEl.value = '';
+      this.refresh();
     }
   }
 
-  private scrollSelectedIntoView(): void {
-    const selectedEl = this.listEl.querySelector('.palette-item.active') as HTMLElement | null;
-    selectedEl?.scrollIntoView({ block: 'nearest' });
+  private run(item: PaletteItem): void {
+    saveRecent(item.id);
+    this.close();
+    void item.action();
   }
+}
 
-  private renderList(): void {
-    this.listEl.replaceChildren();
+function toEntry(item: PaletteItem): RenderEntry {
+  return { item, indices: [] };
+}
 
-    if (this.filteredItems.length === 0) {
-      const emptyEl = document.createElement('div');
-      emptyEl.className = 'palette-empty';
-      emptyEl.textContent = 'No matching command found';
-      this.listEl.appendChild(emptyEl);
-      return;
-    }
-
-    this.filteredItems.forEach((item, index) => {
-      const itemEl = document.createElement('div');
-      itemEl.className = `palette-item ${index === this.selectedIndex ? 'active' : ''}`;
-
-      const infoEl = document.createElement('div');
-      infoEl.className = 'palette-item-info';
-
-      const titleEl = document.createElement('div');
-      titleEl.className = 'palette-item-title';
-      titleEl.textContent = item.title;
-
-      if (item.subtitle) {
-        const subEl = document.createElement('div');
-        subEl.className = 'palette-item-subtitle';
-        subEl.textContent = item.subtitle;
-        infoEl.append(titleEl, subEl);
-      } else {
-        infoEl.appendChild(titleEl);
-      }
-
-      const metaEl = document.createElement('div');
-      metaEl.className = 'palette-item-meta';
-
-      const catBadge = document.createElement('span');
-      catBadge.className = 'palette-cat-badge';
-      catBadge.textContent = item.category;
-      metaEl.appendChild(catBadge);
-
-      if (item.shortcut) {
-        const scEl = document.createElement('span');
-        scEl.className = 'palette-shortcut';
-        scEl.textContent = item.shortcut;
-        metaEl.appendChild(scEl);
-      }
-
-      itemEl.append(infoEl, metaEl);
-
-      itemEl.addEventListener('mouseenter', () => {
-        this.selectedIndex = index;
-        this.renderSelection();
-      });
-
-      itemEl.addEventListener('click', () => {
-        this.close();
-        void item.action();
-      });
-
-      this.listEl.appendChild(itemEl);
-    });
+function loadRecent(): string[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+  } catch {
+    return [];
   }
+}
 
-  private renderSelection(): void {
-    const items = this.listEl.querySelectorAll('.palette-item');
-    items.forEach((el, idx) => {
-      el.classList.toggle('active', idx === this.selectedIndex);
-    });
-  }
+function saveRecent(id: string): void {
+  // Sekme ogeleri gecicidir (kapaninca gecersiz), son kullanilanlara girmesin.
+  if (id.startsWith('tab:')) return;
+  const next = [id, ...loadRecent().filter((r) => r !== id)].slice(0, MAX_RECENT);
+  localStorage.setItem(RECENT_KEY, JSON.stringify(next));
 }

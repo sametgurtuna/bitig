@@ -10,6 +10,11 @@ import path from 'node:path';
  * enjekte edilen prompt kancasi, renderer'daki OSC 7 dinleyicisini besler
  * (bkz. src/renderer/src/panes.ts) ve sekme basligi anlik olarak guncellenir.
  *
+ * Ayrica her prompt'ta OSC 133;D;<cikis kodu> yayilir: renderer bir komutun
+ * tam olarak ne zaman bittigini ve basarili olup olmadigini buradan bilir
+ * (sekme durum ikonu, durum cubugundaki "son komut" ozeti). cmd.exe'nin
+ * PROMPT'u cikis kodunu ifade edemedigi icin orada yalnizca OSC 7 vardir.
+ *
  * Enjeksiyon her zaman *ekleyicidir*: kullanicinin kendi `prompt` fonksiyonu
  * ya da PROMPT_COMMAND'i korunur, sadece sarilir.
  */
@@ -25,6 +30,9 @@ if (-not $global:__bitigPromptWrapped) {
   $global:__bitigPromptWrapped = $true
   $global:__bitigOriginalPrompt = $function:prompt
   function global:prompt {
+    # Basari durumu ilk satirda okunmali: sonraki her ifade $?'i ezer.
+    $bitigOk = $?
+    $bitigCode = if ($bitigOk) { 0 } elseif ($global:LASTEXITCODE) { $global:LASTEXITCODE } else { 1 }
     $rendered = ''
     try { $rendered = & $global:__bitigOriginalPrompt } catch { $rendered = "PS $($PWD.Path)> " }
     try {
@@ -32,6 +40,8 @@ if (-not $global:__bitigPromptWrapped) {
       if ($bitigCwd) {
         Write-Host -NoNewline ([char]27 + ']7;file:///' + $bitigCwd + [char]7)
       }
+      # OSC 133;D: onceki komut bitti + cikis kodu (FinalTerm isareti).
+      Write-Host -NoNewline ([char]27 + ']133;D;' + $bitigCode + [char]7)
     } catch { }
     return $rendered
   }
@@ -43,6 +53,12 @@ const CMD_PROMPT = 'prompt $E]7;file:///$P$E\\$P$G';
 
 /** bash icin PROMPT_COMMAND'e eklenen tek satirlik OSC 7 yayini. */
 const BASH_HOOK = `printf "\\033]7;file://%s\\033\\\\" "$PWD"`;
+
+/** PROMPT_COMMAND'in EN BASINDA calismali: $? baska bir komutla ezilmeden yakalanir. */
+const BASH_CAPTURE_EXIT = '__bitig_ec=$?';
+
+/** OSC 133;D: onceki komut bitti + cikis kodu (FinalTerm isareti). */
+const BASH_EXIT_HOOK = `printf "\\033]133;D;%s\\007" "$__bitig_ec"`;
 
 /** PowerShell'in kendi komut moduna gecmesine yol acacak arg'lar. */
 const POWERSHELL_CONFLICTING_ARGS = ['-command', '-c', '-encodedcommand', '-ec', '-file', '-f'];
@@ -92,7 +108,9 @@ export function applyShellIntegration(
   if (kind === 'bash') {
     const existing = env['PROMPT_COMMAND'];
     const nextEnv = { ...env };
-    nextEnv['PROMPT_COMMAND'] = existing ? `${existing}; ${BASH_HOOK}` : BASH_HOOK;
+    nextEnv['PROMPT_COMMAND'] = [BASH_CAPTURE_EXIT, existing, BASH_HOOK, BASH_EXIT_HOOK]
+      .filter(Boolean)
+      .join('; ');
     return { args, env: nextEnv };
   }
 

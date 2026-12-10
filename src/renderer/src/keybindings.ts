@@ -25,6 +25,9 @@ export class KeybindingManager {
       (event) => {
         if (event.key !== 'Tab' || event.defaultPrevented) return;
         if (isTextEntry(event.target)) return;
+        // Modal ve ayarlar paneli icinde klavyeyle gezinme serbest (modal
+        // kendi odak tuzagini uygular); yasak yalnizca krom butonlari icin.
+        if (event.target instanceof Element && event.target.closest('.bx-modal, #settings-panel')) return;
         event.preventDefault();
       },
       true
@@ -45,6 +48,11 @@ export class KeybindingManager {
 
   registerAction(actionId: ActionId, handler: () => void | Promise<void>): void {
     this.handlers.set(actionId, handler);
+  }
+
+  /** Komut paleti gibi kisayol disi tetikleyiciler icin kayitli eylem isleyicisi. */
+  getHandler(actionId: ActionId): (() => void | Promise<void>) | undefined {
+    return this.handlers.get(actionId);
   }
 
   /**

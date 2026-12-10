@@ -37,9 +37,19 @@ export interface BitigTerminalTheme {
 export interface BitigUiTheme {
   background: string;
   titlebarBackground: string;
+  /** Ikincil (soluk) arayuz metni; tarihsel adiyla kaldi. */
   titlebarText: string;
   border: string;
   accent: string;
+  /* Asagidakiler opsiyonel: eski/kullanici temalari bunlari tanimlamasa da
+     gecerli kalir; appearance.ts eksik olanlari temadan turetir. */
+  /** Ana arayuz metni (yoksa terminal foreground'u kullanilir). */
+  text?: string;
+  /** Ikincil vurgu rengi (rozetler, ikincil durumlar). */
+  accent2?: string;
+  success?: string;
+  warning?: string;
+  danger?: string;
 }
 
 export interface BitigTheme {

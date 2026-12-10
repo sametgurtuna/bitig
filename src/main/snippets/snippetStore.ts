@@ -51,7 +51,7 @@ export class SnippetStore {
       const raw = fs.readFileSync(this.filePath, 'utf-8');
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed as BitigSnippet[];
+        return (parsed as BitigSnippet[]).map(normalizeSnippetCategory);
       }
       return [...DEFAULT_SNIPPETS];
     } catch (error) {
@@ -68,4 +68,23 @@ export class SnippetStore {
       console.error(`[Bitig] snippets.json kaydedilemedi: ${String(error)}`);
     }
   }
+}
+
+/**
+ * Eski surumler kategori adlarini Turkce (ve diakritiksiz) kaydediyordu
+ * ("Medya", "Sistem", "Web & Ag"). Kategori filtresi kanonik Ingilizce
+ * anahtarlarla calistigi icin bu kayitlar hicbir filtrede gorunmuyordu;
+ * okurken kanonik anahtara cevrilir (gosterim dili renderer'da cozulur).
+ */
+const LEGACY_CATEGORY_ALIASES: Record<string, BitigSnippet['category']> = {
+  medya: 'Media',
+  sistem: 'System',
+  'web & ag': 'Web & Network',
+  'web & ağ': 'Web & Network',
+  genel: 'General'
+};
+
+function normalizeSnippetCategory(snippet: BitigSnippet): BitigSnippet {
+  const alias = LEGACY_CATEGORY_ALIASES[String(snippet.category).toLowerCase()];
+  return alias ? { ...snippet, category: alias } : snippet;
 }

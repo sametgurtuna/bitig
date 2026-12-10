@@ -1,20 +1,41 @@
 import type { BitigSettings } from '../../shared/settingsTypes';
+import { formatDuration, t } from './i18n';
 
 interface PendingCommand {
   command: string;
   startTime: number;
-  timerId?: any;
+  timerId?: ReturnType<typeof setTimeout>;
 }
+
+export interface FinishedCommand {
+  command: string;
+  durationMs: number;
+  /** Kabuk entegrasyonu (OSC 133;D) ya da proses cikisi biliniyorsa. */
+  exitCode?: number;
+}
+
+type StartListener = (paneId: string, command: string) => void;
+type FinishListener = (paneId: string, info: FinishedCommand) => void;
+
+/** Cikti akisi bu kadar susunca komut bitti sayilir (yalnizca OSC 133 yoksa). */
+const QUIET_FINISH_MS = 600;
 
 /**
  * Komut sure telemetrisi ve arka plan bildirim kontrolcusu.
- * Komutlarin calisma surelerini olcer, gecmise kaydeder ve esik degerini
- * asan uzun gorevler tamamlandiginda Windows bildirimi gonderir.
+ *
+ * Komutun bittigini iki yoldan anlar:
+ * - Kesin: kabuk entegrasyonu OSC 133;D ile bildirir (cikis koduyla birlikte).
+ *   Bir pane bu sinyali bir kez gonderdiyse o pane icin sezgi kapatilir.
+ * - Sezgisel: OSC 133 yoksa (cmd) cikti akisi 600ms susunca.
  */
 export class ExecutionTelemetry {
   private settings: BitigSettings | null = null;
-  private pendingCommands = new Map<string, PendingCommand>();
-  private inputBuffers = new Map<string, string>();
+  private readonly pendingCommands = new Map<string, PendingCommand>();
+  private readonly inputBuffers = new Map<string, string>();
+  /** OSC 133;D gonderen pane'ler; bunlarda sessizlik sezgisi kullanilmaz. */
+  private readonly precisePanes = new Set<string>();
+  private readonly startListeners = new Set<StartListener>();
+  private readonly finishListeners = new Set<FinishListener>();
   /** Komutun calistirildigi dizini cozer; gecmise cwd ile kaydedilir. */
   private cwdResolver: ((paneId: string) => string | undefined) | null = null;
 
@@ -33,28 +54,56 @@ export class ExecutionTelemetry {
     this.cwdResolver = resolver;
   }
 
+  onCommandStart(listener: StartListener): () => void {
+    this.startListeners.add(listener);
+    return () => this.startListeners.delete(listener);
+  }
+
+  onCommandFinish(listener: FinishListener): () => void {
+    this.finishListeners.add(listener);
+    return () => this.finishListeners.delete(listener);
+  }
+
+  isRunning(paneId: string): boolean {
+    return this.pendingCommands.has(paneId);
+  }
+
+  runningCommand(paneId: string): string | undefined {
+    return this.pendingCommands.get(paneId)?.command;
+  }
+
+  /** Pane kapaninca tum izleme durumunu birakir. */
+  clearPane(paneId: string): void {
+    const pending = this.pendingCommands.get(paneId);
+    if (pending?.timerId) clearTimeout(pending.timerId);
+    this.pendingCommands.delete(paneId);
+    this.inputBuffers.delete(paneId);
+    this.precisePanes.delete(paneId);
+  }
+
   /**
    * Terminale gonderilen karakterleri izler ve Enter'da komutu kaydeder.
    */
   handleTerminalInput(paneId: string, data: string): void {
-    if (!this.inputBuffers.has(paneId)) {
-      this.inputBuffers.set(paneId, '');
-    }
-
     if (data === '\r' || data === '\n') {
-      const buffer = this.inputBuffers.get(paneId) || '';
-      const trimmed = buffer.trim();
+      const trimmed = (this.inputBuffers.get(paneId) ?? '').trim();
       if (trimmed) {
         this.startCommand(paneId, trimmed);
       }
       this.inputBuffers.set(paneId, '');
     } else if (data === '\x7f' || data === '\b') {
-      // Backspace
-      const curr = this.inputBuffers.get(paneId) || '';
+      const curr = this.inputBuffers.get(paneId) ?? '';
       this.inputBuffers.set(paneId, curr.slice(0, -1));
-    } else if (data.length === 1 && data.charCodeAt(0) >= 32) {
-      const curr = this.inputBuffers.get(paneId) || '';
-      this.inputBuffers.set(paneId, curr + data);
+    } else if (data === '\x03') {
+      // Ctrl+C: yazilan satir iptal
+      this.inputBuffers.set(paneId, '');
+    } else {
+      // Tek karakter ya da yapistirilan parca (bracketed paste isaretleri
+      // ayiklanir). Kontrol dizileri (ok tuslari vb.) satira eklenmez.
+      const text = data.replace(/\x1b\[20[01]~/g, '');
+      if (text && !/[\x00-\x1f\x7f]/.test(text)) {
+        this.inputBuffers.set(paneId, (this.inputBuffers.get(paneId) ?? '') + text);
+      }
     }
   }
 
@@ -74,23 +123,27 @@ export class ExecutionTelemetry {
       command: trimmed,
       startTime: Date.now()
     });
+    for (const listener of this.startListeners) listener(paneId, trimmed);
   }
 
   /**
-   * PTY ciktisi geldiginde veya proses sonlandiginda komutun bittigini tespit eder.
+   * PTY ciktisi geldiginde komutun bittigini sezgisel olarak tespit eder.
    */
   handleTerminalOutput(paneId: string, _data: string): void {
+    if (this.precisePanes.has(paneId)) return;
     const pending = this.pendingCommands.get(paneId);
     if (!pending) return;
 
-    // Cikti akisi duruldugunda (debounce) komutun tamamlandigini varsay
     if (pending.timerId) {
       clearTimeout(pending.timerId);
     }
+    pending.timerId = setTimeout(() => this.finishCommand(paneId), QUIET_FINISH_MS);
+  }
 
-    pending.timerId = setTimeout(() => {
-      this.finishCommand(paneId);
-    }, 600);
+  /** Kabuk OSC 133;D gonderdi: komut kesin olarak bitti. */
+  handleShellCommandFinished(paneId: string, exitCode: number | undefined): void {
+    this.precisePanes.add(paneId);
+    this.finishCommand(paneId, exitCode);
   }
 
   finishCommand(paneId: string, exitCode?: number): void {
@@ -105,7 +158,6 @@ export class ExecutionTelemetry {
     const durationMs = Date.now() - pending.startTime;
     const cmd = pending.command;
 
-    // Gecmise kaydet
     void window.bitig.history.add({
       command: cmd,
       cwd: this.cwdResolver?.(paneId),
@@ -113,21 +165,27 @@ export class ExecutionTelemetry {
       exitCode
     });
 
-    // Bildirim kontrolu
+    const info: FinishedCommand = { command: cmd, durationMs, exitCode };
+    for (const listener of this.finishListeners) listener(paneId, info);
+
+    this.maybeNotify(info);
+  }
+
+  /** Uzun suren komut arka planda bittiyse Windows bildirimi gonderir. */
+  private maybeNotify(info: FinishedCommand): void {
     const telemetrySettings = this.settings?.telemetry;
     const enableNotifications = telemetrySettings?.enableNotifications ?? true;
     const thresholdMs = telemetrySettings?.notificationThresholdMs ?? 5000;
+    if (!enableNotifications || info.durationMs < thresholdMs) return;
+    if (!document.hidden && document.hasFocus()) return;
 
-    if (enableNotifications && durationMs >= thresholdMs) {
-      // Pencere odakta degilse veya arka plandaysa bildirim gonder
-      const isBackground = document.hidden || !document.hasFocus();
-      if (isBackground) {
-        const sec = (durationMs / 1000).toFixed(1);
-        window.bitig.windowControls.notify({
-          title: 'Command finished',
-          body: `"${cmd.length > 40 ? cmd.slice(0, 37) + '...' : cmd}" (${sec}s)`
-        });
-      }
-    }
+    const failed = info.exitCode !== undefined && info.exitCode !== 0;
+    const cmd = info.command.length > 40 ? info.command.slice(0, 37) + '...' : info.command;
+    window.bitig.windowControls.notify({
+      title: failed
+        ? t('telemetry.notifyFailed', { code: String(info.exitCode) })
+        : t('telemetry.notifyFinished'),
+      body: `"${cmd}" · ${formatDuration(info.durationMs)}`
+    });
   }
 }

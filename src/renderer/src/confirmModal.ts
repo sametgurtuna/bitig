@@ -1,80 +1,73 @@
-/**
- * Sekme veya pencere kapatilirken aktif islemler varsa kullaniciya
- * onay soran modern cam efektli onay diyaloğu.
- */
+import { ModalShell, button } from './modal';
+import { icon } from './icons';
+import { t } from './i18n';
 
+/**
+ * Sekme/pencere kapatma gibi geri alinamaz eylemler icin onay penceresi.
+ * Ortak modal iskeletini kullanir; baslik ve mesaj her zaman textContent ile
+ * yazilir (sekme basligi kabuktan gelebilir - HTML olarak yorumlanmamali).
+ */
 export class ConfirmModal {
-  private modalEl: HTMLElement;
+  private readonly shell: ModalShell;
+  private readonly iconEl: HTMLDivElement;
+  private readonly titleEl: HTMLHeadingElement;
+  private readonly messageEl: HTMLParagraphElement;
+  private readonly okBtn: HTMLButtonElement;
+  private readonly cancelBtn: HTMLButtonElement;
   private resolveCb: ((value: boolean) => void) | null = null;
 
-  constructor(private readonly container: HTMLElement) {
-    this.modalEl = document.createElement('div');
-    this.modalEl.className = 'bitig-confirm-overlay hidden';
-    this.container.appendChild(this.modalEl);
-
-    this.modalEl.addEventListener('click', (e) => {
-      if (e.target === this.modalEl) {
-        this.cancel();
-      }
+  constructor(container: HTMLElement) {
+    this.shell = new ModalShell(container, {
+      className: 'confirm-modal',
+      size: 'sm',
+      placement: 'center',
+      layer: 'overlay',
+      onClose: () => this.settle(false)
     });
 
-    document.addEventListener('keydown', (e) => {
-      if (!this.modalEl.classList.contains('hidden') && e.key === 'Escape') {
-        this.cancel();
-      }
+    this.iconEl = document.createElement('div');
+    this.iconEl.className = 'confirm-icon';
+    this.iconEl.innerHTML = icon('alert');
+
+    const text = document.createElement('div');
+    text.className = 'confirm-text';
+    this.titleEl = document.createElement('h2');
+    this.messageEl = document.createElement('p');
+    text.append(this.titleEl, this.messageEl);
+    this.shell.body.append(this.iconEl, text);
+
+    const actions = document.createElement('div');
+    actions.className = 'confirm-actions';
+    this.cancelBtn = button(t('common.cancel'), 'secondary');
+    this.okBtn = button(t('common.close'), 'primary');
+    actions.append(this.cancelBtn, this.okBtn);
+    this.shell.modal.appendChild(actions);
+
+    this.cancelBtn.addEventListener('click', () => this.shell.close());
+    this.okBtn.addEventListener('click', () => {
+      this.settle(true);
+      this.shell.close();
     });
   }
 
-  confirm(title: string, message: string, confirmLabel = 'Confirm', danger = true): Promise<boolean> {
+  confirm(title: string, message: string, confirmLabel = t('common.close'), danger = true): Promise<boolean> {
+    // Onceki bekleyen bir soru varsa reddedilmis say.
+    this.settle(false);
     return new Promise((resolve) => {
       this.resolveCb = resolve;
-
-      this.modalEl.innerHTML = `
-        <div class="bitig-confirm-card">
-          <div class="bitig-confirm-header">
-            <div class="bitig-confirm-icon ${danger ? 'danger' : 'warning'}">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="10"></circle>
-                <line x1="12" y1="8" x2="12" y2="12"></line>
-                <line x1="12" y1="16" x2="12.01" y2="16"></line>
-              </svg>
-            </div>
-            <h3 class="bitig-confirm-title">${title}</h3>
-          </div>
-          <p class="bitig-confirm-message">${message}</p>
-          <div class="bitig-confirm-actions">
-            <button type="button" class="bitig-confirm-btn cancel" id="confirm-btn-cancel">Cancel</button>
-            <button type="button" class="bitig-confirm-btn ${danger ? 'danger' : 'primary'}" id="confirm-btn-ok">${confirmLabel}</button>
-          </div>
-        </div>
-      `;
-
-      this.modalEl.classList.remove('hidden');
-
-      const okBtn = this.modalEl.querySelector('#confirm-btn-ok') as HTMLButtonElement;
-      const cancelBtn = this.modalEl.querySelector('#confirm-btn-cancel') as HTMLButtonElement;
-
-      okBtn?.focus();
-
-      okBtn?.addEventListener('click', () => {
-        this.close(true);
-      });
-
-      cancelBtn?.addEventListener('click', () => {
-        this.close(false);
-      });
+      this.titleEl.textContent = title;
+      this.messageEl.textContent = message;
+      this.iconEl.className = `confirm-icon ${danger ? 'danger' : 'warning'}`;
+      this.okBtn.className = `bx-btn ${danger ? 'bx-btn--danger is-solid' : 'bx-btn--primary'}`;
+      const label = this.okBtn.querySelector('span');
+      if (label) label.textContent = confirmLabel;
+      this.shell.open(this.okBtn);
     });
   }
 
-  private cancel(): void {
-    this.close(false);
-  }
-
-  private close(result: boolean): void {
-    this.modalEl.classList.add('hidden');
-    if (this.resolveCb) {
-      this.resolveCb(result);
-      this.resolveCb = null;
-    }
+  private settle(result: boolean): void {
+    const cb = this.resolveCb;
+    this.resolveCb = null;
+    cb?.(result);
   }
 }

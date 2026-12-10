@@ -11,6 +11,7 @@ import { registerSnippetHandlers } from './ipc/snippetHandlers';
 import { registerHistoryHandlers } from './ipc/historyHandlers';
 import { registerCockpitHandlers } from './ipc/cockpitHandlers';
 import { registerCompletionHandlers } from './ipc/completionHandlers';
+import { registerGitHandlers } from './ipc/gitHandlers';
 import { registerQuakeHandlers, unregisterQuakeHandlers } from './ipc/quakeHandlers';
 import { registerAiHandlers } from './ipc/aiHandlers';
 import { PluginManager } from './plugins/pluginManager';
@@ -187,6 +188,7 @@ void app.whenReady().then(async () => {
   registerHistoryHandlers(historyStore);
   registerCockpitHandlers();
   registerCompletionHandlers();
+  registerGitHandlers();
   registerAiHandlers(settingsStore);
   registerPluginHandlers(pluginManager);
   registerWorkspaceHandlers(workspaceStore);

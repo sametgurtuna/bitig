@@ -45,6 +45,8 @@ export class PluginManager {
   private readonly statesFile = path.join(app.getPath('userData'), 'plugin-states.json');
   private plugins = new Map<string, PluginRuntimeInstance>();
   private disabledPluginIds = new Set<string>();
+  /** plugin-states.json'a islenmis tek seferlik gecisler. */
+  private appliedMigrations = new Set<string>();
   /** Katkilarin yayinlanacagi pencereler; coklu pencere destegi icin set. */
   private readonly targets = new Set<WebContents>();
   private initialized = false;
@@ -68,6 +70,7 @@ export class PluginManager {
     this.initialized = true;
     this.ensurePluginsDir();
     this.loadDisabledStates();
+    this.applyStateMigrations();
     this.seedDefaultPlugins();
     await this.loadAllPlugins();
   }
@@ -86,6 +89,9 @@ export class PluginManager {
         if (Array.isArray(parsed.disabled)) {
           this.disabledPluginIds = new Set(parsed.disabled);
         }
+        if (Array.isArray(parsed.migrations)) {
+          this.appliedMigrations = new Set(parsed.migrations);
+        }
       }
     } catch (err) {
       console.error('[PluginManager] Durum dosyasi okunamadi:', err);
@@ -96,12 +102,31 @@ export class PluginManager {
     try {
       fs.writeFileSync(
         this.statesFile,
-        JSON.stringify({ disabled: Array.from(this.disabledPluginIds) }, null, 2),
+        JSON.stringify(
+          { disabled: Array.from(this.disabledPluginIds), migrations: Array.from(this.appliedMigrations) },
+          null,
+          2
+        ),
         'utf-8'
       );
     } catch (err) {
       console.error('[PluginManager] Durum dosyasi kaydedilemedi:', err);
     }
+  }
+
+  /**
+   * v1.2: durum cubugu git dalini ve son komutu yerlesik olarak gosteriyor.
+   * Ayni bilgiyi tekrarlayan ornek eklentiler (git-status) ve kaldirilan RAM
+   * gostergesi (system-monitor) bir kez devre disi birakilir; dosyalari
+   * silinmez, kullanici Ayarlar > Eklentiler'den tekrar acabilir.
+   */
+  private applyStateMigrations(): void {
+    const id = 'builtin-statusbar-1';
+    if (this.appliedMigrations.has(id)) return;
+    this.disabledPluginIds.add('git-status');
+    this.disabledPluginIds.add('system-monitor');
+    this.appliedMigrations.add(id);
+    this.saveDisabledStates();
   }
 
   private seedDefaultPlugins(): void {

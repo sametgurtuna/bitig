@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import { ipcMain, shell } from 'electron';
 import { COCKPIT_CHANNELS } from '../../shared/cockpitTypes';
 
@@ -42,4 +43,19 @@ export function registerCockpitHandlers(): void {
       }
     }
   );
+
+  // Yalnizca var olan bir KLASORU Explorer'da acar; renderer'dan gelen yol bir
+  // dosyaysa (or. .exe) shell.openPath onu calistirirdi, bu yuzden reddedilir.
+  ipcMain.handle(COCKPIT_CHANNELS.openFolder, async (_event, dirPath: unknown) => {
+    if (typeof dirPath !== 'string' || !dirPath) return false;
+    try {
+      const stat = await fs.stat(dirPath);
+      if (!stat.isDirectory()) return false;
+      const error = await shell.openPath(dirPath);
+      return error === '';
+    } catch (error) {
+      console.error(`[Bitig] Klasor acilamadi: ${String(error)}`);
+      return false;
+    }
+  });
 }

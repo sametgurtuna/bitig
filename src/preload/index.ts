@@ -16,6 +16,7 @@ import { SNIPPET_CHANNELS, type BitigSnippet } from '../shared/snippetTypes';
 import { HISTORY_CHANNELS, type HistoryEntry } from '../shared/historyTypes';
 import { COCKPIT_CHANNELS } from '../shared/cockpitTypes';
 import { COMPLETION_CHANNELS, type CompletionContext, type DirEntriesResult } from '../shared/completionTypes';
+import { GIT_CHANNELS, type GitStatus } from '../shared/gitTypes';
 import { QUAKE_CHANNELS } from '../shared/quakeTypes';
 import {
   AI_CHANNELS,
@@ -84,6 +85,9 @@ const windowApi = {
   },
 
   isMaximized: (): Promise<boolean> => ipcRenderer.invoke(WINDOW_CHANNELS.isMaximized),
+
+  /** package.json surumu (app.getVersion). */
+  appVersion: (): Promise<string> => ipcRenderer.invoke(WINDOW_CHANNELS.appVersion),
 
   /** Tamamen bagimsiz yeni bir Bitig penceresi acar. */
   newWindow: (): void => {
@@ -162,7 +166,14 @@ const historyApi = {
 const cockpitApi = {
   openUrl: (url: string): Promise<boolean> => ipcRenderer.invoke(COCKPIT_CHANNELS.openUrl, url),
   openFile: (payload: { filePath: string; line?: number; column?: number }): Promise<boolean> =>
-    ipcRenderer.invoke(COCKPIT_CHANNELS.openFile, payload)
+    ipcRenderer.invoke(COCKPIT_CHANNELS.openFile, payload),
+  /** Var olan bir klasoru Explorer'da acar (dosya yollari reddedilir). */
+  openFolder: (dirPath: string): Promise<boolean> => ipcRenderer.invoke(COCKPIT_CHANNELS.openFolder, dirPath)
+};
+
+const gitApi = {
+  /** Calisma dizininin git dali ve kirli durumu; depo degilse null. */
+  status: (cwd: string): Promise<GitStatus | null> => ipcRenderer.invoke(GIT_CHANNELS.status, cwd)
 };
 
 const completionApi = {
@@ -253,6 +264,7 @@ export type BitigApi = {
   history: typeof historyApi;
   cockpit: typeof cockpitApi;
   completion: typeof completionApi;
+  git: typeof gitApi;
   quake: typeof quakeApi;
   ai: typeof aiApi;
   plugins: typeof pluginsApi;
@@ -270,6 +282,7 @@ const bitigApi: BitigApi = {
   history: historyApi,
   cockpit: cockpitApi,
   completion: completionApi,
+  git: gitApi,
   quake: quakeApi,
   ai: aiApi,
   plugins: pluginsApi,
