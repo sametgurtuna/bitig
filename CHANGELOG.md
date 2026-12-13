@@ -12,6 +12,7 @@
 
 | Version | Date | Headline |
 |---|---|---|
+| [**1.3.0**](#130---2026-12-14) | 2026-12-14 | PowerShell 7, lower memory use and settings fixes |
 | [**1.2.0**](#120---2026-12-14) | 2026-12-14 | Gok interface, Turkish and English UI, live command status, and faster startup/rendering |
 | [**1.1.4**](#114---2026-08-29) | 2026-08-29 | Fix workspace launch app exit bug, skipQuitIfEmpty protection, and focus recovery |
 | [**1.1.3**](#113---2026-08-29) | 2026-08-29 | Otag modal SVG icon fix, grid stabilization, and auto-updater publisher fix |
@@ -20,6 +21,27 @@
 | [**1.1.0**](#110---2026-08-25) | 2026-08-25 | Otağ Workspaces & Tree Sessions, WebGL GPU acceleration, Explorer Context Menu, Auto-updater |
 | [1.0.4](#104---2026-08-21) | 2026-08-21 | Intelligent multi-level path completion & Tab-Tab directory traversal |
 | [1.0.3](#103---2026-08-20) | 2026-08-20 | Full English localization, modern animated toggle switches, deduplication |
+
+---
+
+## [1.3.0] - 2026-12-14
+
+### PowerShell and everyday use
+
+- Bitig prefers installed PowerShell 7 for new installations and upgrades from the standard Windows PowerShell profile. Run chains like `npm run build && npm start` directly in the shell.
+- If PowerShell 7 is missing, run `winget install --id Microsoft.PowerShell --source winget`, then choose **Settings → Terminal → Detect installed shells**. Bitig also finds Git Bash and WSL distributions on demand.
+- The settings button works on the first click. Closing settings restores keyboard focus to the terminal.
+- Use `Ctrl+Shift+C` and `Ctrl+Shift+V` for copy and paste. Drag files from Explorer to insert their full paths.
+- Fixed repeated tab renaming, numbered profile shortcuts and saving the shell used by each split pane.
+
+### Memory and performance
+
+- All panes in a window share one compact command history index. Each completed command updates a single entry.
+- Background tabs release WebGL resources after ten seconds. Scrollback now includes 1,000 and 2,000 line options.
+- The terminal limits queued output during large commands and keeps processing background output while the window is minimized.
+- The settings panel only builds the current section until you search. Changes to rendering, scrollback and suggestions apply to open terminals.
+
+In [one Windows run](https://github.com/sametgurtuna/bitig/actions/runs/49178842687) with 5,000 sample commands, Electron private memory fell from 221 to 194 MiB with one tab and from 323 to 236 MiB with three tabs. These figures exclude the shell processes. The first terminal element appeared in 530 ms compared with 978 ms in v1.2.0. Startup times vary with caching and hardware.
 
 ---
 

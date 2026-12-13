@@ -6,7 +6,7 @@
 
 <p><b>A terminal emulator for Windows, built from scratch.</b></p>
 
-[![Version](https://img.shields.io/badge/version-1.2.0-7dd3fc?style=for-the-badge&labelColor=0f1117)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.3.0-7dd3fc?style=for-the-badge&labelColor=0f1117)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/Windows%2011-x64-0f1117?style=for-the-badge&logo=windows&logoColor=7dd3fc&labelColor=0f1117)](#installation)
 [![Electron](https://img.shields.io/badge/Electron-43-47848F?style=for-the-badge&logo=electron&logoColor=white&labelColor=0f1117)](https://www.electronjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white&labelColor=0f1117)](tsconfig.json)
@@ -116,15 +116,15 @@ The latest release for Windows 11 x64 is on the
 
 | Build | File |
 |---|---|
-| **Setup** | `Bitig-Setup-1.2.0.exe` |
-| **Portable** | `Bitig-Portable-1.2.0.exe` |
+| **Setup** | `Bitig-Setup-1.3.0.exe` |
+| **Portable** | `Bitig-Portable-1.3.0.exe` |
 
 The installer lets you pick a directory and creates Start Menu and desktop
 shortcuts. The portable build is a single self contained executable that writes
 nothing to the registry.
 
-Both builds are x64 only and require Windows 11. No prerequisites: Node.js,
-Electron and the native ConPTY bindings are bundled.
+Both builds include Node.js, Electron and the native ConPTY bindings for Windows 11 x64.
+[PowerShell 7](#shell-profiles) is detected separately.
 
 </td>
 </tr>
@@ -299,10 +299,21 @@ Everything the panel writes is plain JSON — nothing is locked behind the GUI.
 
 <img src="assets/screenshots/14-profiles.svg" alt="Auto discovered shell profiles: PowerShell, CMD, Git Bash and WSL" width="100%" />
 
-Installed shells are discovered at startup — PowerShell, Command Prompt, Git Bash
-and every WSL distribution. Each profile keeps its own command, arguments, icon,
-color and startup directory, and the first nine are one keystroke away
-(`Ctrl+Shift+1..9`).
+Bitig prefers **PowerShell 7** for new installations and upgrades from the
+standard Windows PowerShell profile. Existing custom defaults and saved
+workspace shells are preserved. Switch profiles in **Settings → Terminal**.
+The first nine profiles are available with `Ctrl+Shift+1` through `Ctrl+Shift+9`.
+
+PowerShell 7 runs chains such as `npm run build && npm start`. On machines
+without `pwsh.exe`, Bitig keeps Windows PowerShell available. Install the
+newer shell with the following command if needed.
+
+```powershell
+winget install --id Microsoft.PowerShell --source winget
+```
+
+Choose **Detect installed shells** in **Settings → Terminal** to pick up PowerShell 7,
+Git Bash and WSL distributions. Open a new tab to use the selected profile.
 
 ### Rebindable keyboard
 
@@ -373,6 +384,7 @@ Every binding below is rebindable from **Settings → Keyboard**.
 | `Ctrl+Shift+B` | Bitig Betik (runbooks) |
 | `Ctrl+R` | Fuzzy command history |
 | `Ctrl+F` | In terminal search |
+| `Ctrl+Shift+C` / `Ctrl+Shift+V` | Copy selection / paste |
 | `Ctrl+I` | Bitig Bilge (AI) |
 | `Ctrl+,` | Toggle settings panel |
 | `Alt+Shift+T` | Cycle themes |
@@ -549,6 +561,8 @@ contract cannot silently drift between processes.
 | Channel | Direction | Kind | Purpose |
 |---|---|---|---|
 | `pty:create` | renderer to main | invoke | Start a new PTY session, returns its id |
+| `pty:ready` | renderer to main | send | Start forwarding output once the pane is attached |
+| `pty:ack` | renderer to main | send | Count UTF-16 code units parsed by xterm for flow control |
 | `pty:write` | renderer to main | send | Forward keyboard input to the shell |
 | `pty:resize` | renderer to main | send | Resize the PTY when the terminal is resized |
 | `pty:dispose` | renderer to main | send | Kill a PTY session (tab or pane closing) |
@@ -581,6 +595,7 @@ the session.
 | `settings:changed` | main to renderer | event | Broadcast full settings after any change |
 | `settings:read-background-image` | renderer to main | invoke | Return background image as a `data:` URL |
 | `settings:pick-background-image` | renderer to main | invoke | Open the native file picker |
+| `settings:refresh-profiles` | renderer to main | invoke | Detect PowerShell, Git Bash and WSL without blocking startup |
 | `settings:reset` | renderer to main | send | Reset all settings to defaults |
 | `fonts:list` | renderer to main | invoke | List installed font families (cached) |
 
@@ -597,6 +612,7 @@ the session.
 | `snippets:reset` | renderer to main | invoke | Reset to the built in snippet library |
 | `history:list` | renderer to main | invoke | List command history, frecency sorted |
 | `history:add` | renderer to main | invoke | Record a completed command |
+| `history:changed` | main to renderer | event | Update the shared history index with one changed command or a clear event |
 | `history:clear` | renderer to main | invoke | Clear all history |
 | `cockpit:open-url` | renderer to main | invoke | Open a URL in the default browser |
 | `cockpit:open-file` | renderer to main | invoke | Open a file in the configured editor at a line |

@@ -19,12 +19,12 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           ref: ${{ inputs.release_tag || github.ref }}
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 24
 
@@ -56,13 +56,22 @@ jobs:
             if (-not (Test-Path $asset)) { throw "Expected release asset was not produced: $asset" }
           }
 
+          $changelog = Get-Content CHANGELOG.md -Raw
+          $heading = '## [' + $version + '] - '
+          $section = $changelog.IndexOf($heading)
+          if ($section -lt 0) { throw "Missing changelog entry for $version" }
+          $notes = ($changelog.Substring($section) -split '(?m)^---\s*$', 2)[0]
+          $notes = $notes.Substring($notes.IndexOf("`n")).Trim()
+          $notesFile = Join-Path $env:RUNNER_TEMP 'bitig-release-notes.md'
+          Set-Content -Path $notesFile -Value $notes -Encoding utf8
+
           gh release view $releaseTag --repo sametgurtuna/bitig *> $null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $releaseTag @assets --repo sametgurtuna/bitig --clobber
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            gh release edit $releaseTag --repo sametgurtuna/bitig --draft=false
+            gh release edit $releaseTag --repo sametgurtuna/bitig --draft=false --notes-file $notesFile
           } else {
-            gh release create $releaseTag @assets --repo sametgurtuna/bitig --title "Bitig $releaseTag" --notes "Gok inspired interface, Turkish and English localization, live command status, and startup and terminal rendering performance improvements."
+            gh release create $releaseTag @assets --repo sametgurtuna/bitig --title "Bitig $releaseTag" --notes-file $notesFile
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         env:
