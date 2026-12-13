@@ -3,7 +3,7 @@ import { Terminal, type ITheme } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { SearchAddon } from '@xterm/addon-search';
-import { WebglAddon } from '@xterm/addon-webgl';
+import type { WebglAddon } from '@xterm/addon-webgl';
 import type { SavedPaneNode, SavedPaneLeaf } from '../../shared/workspaceTypes';
 import { registerSmartLinks } from './smartLinks';
 
@@ -16,6 +16,8 @@ export interface PaneLeaf {
   fitAddon: FitAddon;
   searchAddon: SearchAddon;
   webglAddon?: WebglAddon;
+  webglTimer?: number;
+  webglDisposed?: boolean;
   container: HTMLDivElement;
   resizeObserver: ResizeObserver;
   cwd?: string;
@@ -60,6 +62,8 @@ export interface CreatePaneLeafOptions {
   /** Ghost-text oneri katmani; Tab/Ok tuslarini kabul icin yakalayabilir. */
   inlineSuggestions?: InlineSuggestionHost;
 }
+
+const WEBGL_VISIBILITY_RETRY_MS = 1000;
 
 /** autocomplete.ts'teki InlineSuggestions'in panes.ts'in ihtiyac duydugu yuzeyi. */
 export interface InlineSuggestionHost {
@@ -140,21 +144,6 @@ export async function createPaneLeaf(
   terminal.loadAddon(searchAddon);
   terminal.loadAddon(new WebLinksAddon());
 
-  let webglAddon: WebglAddon | undefined;
-  if (options?.webglRenderer !== false) {
-    try {
-      webglAddon = new WebglAddon();
-      webglAddon.onContextLoss(() => {
-        webglAddon?.dispose();
-        webglAddon = undefined;
-      });
-      terminal.loadAddon(webglAddon);
-    } catch (e) {
-      console.warn('[Bitig] WebGL addon could not be initialized, using standard renderer:', e);
-      webglAddon = undefined;
-    }
-  }
-
   terminal.open(container);
 
   // Drag & Drop: Explorer'dan dosya/klasor suruklendiginde yolunu tirnaklayarak yapistir
@@ -228,7 +217,6 @@ export async function createPaneLeaf(
     terminal,
     fitAddon,
     searchAddon,
-    webglAddon,
     container,
     resizeObserver: null as unknown as ResizeObserver,
     cwd: options?.cwd
@@ -313,12 +301,56 @@ export async function createPaneLeaf(
   resizeObserver.observe(container);
   leaf.resizeObserver = resizeObserver;
 
+  // WebGL can take noticeable time to initialize on some GPU drivers. Let the
+  // terminal's first DOM-rendered frame appear before loading and compiling it.
+  // Hidden restored tabs wait until they become visible, avoiding work for
+  // terminals the user has not opened yet.
+  if (options?.webglRenderer !== false) {
+    const loadWebglWhenVisible = (): void => {
+      if (leaf.webglDisposed) return;
+      if (
+        document.visibilityState === 'hidden' ||
+        !leaf.container.isConnected ||
+        leaf.container.getClientRects().length === 0
+      ) {
+        leaf.webglTimer = window.setTimeout(loadWebglWhenVisible, WEBGL_VISIBILITY_RETRY_MS);
+        return;
+      }
+
+      void import('@xterm/addon-webgl')
+        .then(({ WebglAddon: WebglAddonClass }) => {
+          if (leaf.webglDisposed) return;
+          if (
+            document.visibilityState === 'hidden' ||
+            !leaf.container.isConnected ||
+            leaf.container.getClientRects().length === 0
+          ) {
+            leaf.webglTimer = window.setTimeout(loadWebglWhenVisible, WEBGL_VISIBILITY_RETRY_MS);
+            return;
+          }
+          const addon = new WebglAddonClass();
+          addon.onContextLoss(() => {
+            addon.dispose();
+            if (leaf.webglAddon === addon) leaf.webglAddon = undefined;
+          });
+          terminal.loadAddon(addon);
+          leaf.webglAddon = addon;
+        })
+        .catch((error: unknown) => {
+          console.warn('[Bitig] WebGL addon could not be initialized, using standard renderer:', error);
+        });
+    };
+    leaf.webglTimer = window.setTimeout(loadWebglWhenVisible, 250);
+  }
+
   return leaf;
 }
 
 export function disposePaneLeaf(leaf: PaneLeaf): void {
   leaf.suggestions?.dispose();
   leaf.resizeObserver.disconnect();
+  leaf.webglDisposed = true;
+  if (leaf.webglTimer) window.clearTimeout(leaf.webglTimer);
   leaf.webglAddon?.dispose();
   window.bitig.pty.dispose(leaf.id);
   leaf.terminal.dispose();

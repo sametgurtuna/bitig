@@ -6,7 +6,7 @@
 
 <p><b>A terminal emulator for Windows, built from scratch.</b></p>
 
-[![Version](https://img.shields.io/badge/version-1.1.4-7dd3fc?style=for-the-badge&labelColor=0f1117)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.0-7dd3fc?style=for-the-badge&labelColor=0f1117)](CHANGELOG.md)
 [![Platform](https://img.shields.io/badge/Windows%2011-x64-0f1117?style=for-the-badge&logo=windows&logoColor=7dd3fc&labelColor=0f1117)](#installation)
 [![Electron](https://img.shields.io/badge/Electron-43-47848F?style=for-the-badge&logo=electron&logoColor=white&labelColor=0f1117)](https://www.electronjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?style=for-the-badge&logo=typescript&logoColor=white&labelColor=0f1117)](tsconfig.json)
@@ -116,8 +116,8 @@ The latest release for Windows 11 x64 is on the
 
 | Build | File |
 |---|---|
-| **Setup** | `Bitig-Setup-1.0.4.exe` |
-| **Portable** | `Bitig-Portable-1.0.4.exe` |
+| **Setup** | `Bitig-Setup-1.2.0.exe` |
+| **Portable** | `Bitig-Portable-1.2.0.exe` |
 
 The installer lets you pick a directory and creates Start Menu and desktop
 shortcuts. The portable build is a single self contained executable that writes

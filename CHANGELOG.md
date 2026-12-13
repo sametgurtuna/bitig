@@ -12,6 +12,7 @@
 
 | Version | Date | Headline |
 |---|---|---|
+| [**1.2.0**](#120---2026-12-14) | 2026-12-14 | Gok interface, Turkish and English UI, live command status, and faster startup/rendering |
 | [**1.1.4**](#114---2026-08-29) | 2026-08-29 | Fix workspace launch app exit bug, skipQuitIfEmpty protection, and focus recovery |
 | [**1.1.3**](#113---2026-08-29) | 2026-08-29 | Otag modal SVG icon fix, grid stabilization, and auto-updater publisher fix |
 | [**1.1.2**](#112---2026-08-29) | 2026-08-29 | Draggable split panes, settings live search, Otag modal UI fix, and Trie engine |
@@ -19,6 +20,21 @@
 | [**1.1.0**](#110---2026-08-25) | 2026-08-25 | Otağ Workspaces & Tree Sessions, WebGL GPU acceleration, Explorer Context Menu, Auto-updater |
 | [1.0.4](#104---2026-08-21) | 2026-08-21 | Intelligent multi-level path completion & Tab-Tab directory traversal |
 | [1.0.3](#103---2026-08-20) | 2026-08-20 | Full English localization, modern animated toggle switches, deduplication |
+
+---
+
+## [1.2.0] - 2026-12-14
+
+### Added
+
+- Gok inspired interface refresh, complete Turkish and English localization, and live command status in the status bar.
+- GitHub Actions Windows release build for the NSIS installer and portable executable.
+
+### Performance
+
+- Load settings, history, workspace, command palette, and AI panels only when opened, reducing the initial renderer bundle from 919 KB to 667 KB.
+- Defer WebGL renderer loading until a terminal is visible so the first terminal frame can render immediately.
+- Skip port and working-directory scans for terminal output that cannot contain a matching URL, port announcement, or shell prompt.
 
 ---
 

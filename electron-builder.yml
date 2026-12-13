@@ -39,6 +39,7 @@ publish:
   provider: github
   owner: sametgurtuna
   repo: bitig
+  releaseType: release
 
 nsis:
   oneClick: false

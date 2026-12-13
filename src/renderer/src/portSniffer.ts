@@ -1,6 +1,7 @@
 import type { DiscoveredPort } from '../../shared/cockpitTypes';
 
 type PortListener = (ports: DiscoveredPort[], tabId: string) => void;
+const PORT_HINT_REGEX = /port|local|127\.0|network|listening|server running on|started on/i;
 
 /**
  * Canli Port Dinleyicisi (Live Port Sniffer):
@@ -46,13 +47,20 @@ export class PortSniffer {
   }
 
   processOutput(tabId: string, leafId: string, text: string): void {
-    // Hizli on-filtreleme (Fast path): metin port/localhost ipucu barindirmiyorsa regex calistirma
     const prev = this.leafBuffers.get(leafId) ?? '';
     const combined = (prev + text).slice(-this.BUFFER_SIZE);
     this.leafBuffers.set(leafId, combined);
 
-    // Hizli kontrol: ":" veya "port" veya "localhost" icermiyorsa regex islemlerini atla
-    if (!combined.includes(':') && !/port|localhost|127\.0/i.test(combined)) {
+    // PTY ciktisi her karede gelebilir. Eski prompt metnindeki ':' yuzunden
+    // her parcada 512 karakteri yeniden taramamak icin once yalniz yeni cikti
+    // ve olasi eslesmenin sinirdan devam ettigi kisa kuyrugu kontrol et.
+    const recent = prev.slice(-32);
+    const hasHint =
+      text.includes(':') ||
+      PORT_HINT_REGEX.test(text) ||
+      PORT_HINT_REGEX.test(recent) ||
+      recent.includes(':');
+    if (!hasHint) {
       return;
     }
 
