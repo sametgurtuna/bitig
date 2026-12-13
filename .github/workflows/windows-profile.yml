@@ -1,0 +1,38 @@
+name: Windows terminal performance
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'scripts/profile-windows.cjs'
+      - '.github/workflows/windows-profile.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  profile:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - name: Measure the last tagged version using the same dependencies
+        shell: pwsh
+        run: |
+          $tag = git describe --tags --match 'v*' --abbrev=0 HEAD^
+          if ($LASTEXITCODE -ne 0) { exit 0 }
+          git worktree add --detach baseline $tag
+          Set-Location baseline
+          npm run build && node ../node_modules/electron/cli.js ../scripts/profile-windows.cjs --baseline
+      - name: Measure Bitig and exercise the default Windows terminal
+        shell: pwsh
+        run: npm run typecheck && npm run build && node node_modules/electron/cli.js scripts/profile-windows.cjs

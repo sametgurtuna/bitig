@@ -34,7 +34,11 @@ interface DirCacheEntry {
 
 const contextCache = new Map<string, CacheEntry>();
 const dirCache = new Map<string, DirCacheEntry>();
-const MAX_ENTRIES = 400;
+function cacheResult<T>(cache: Map<string, T>, key: string, value: T): void {
+  cache.delete(key);
+  if (cache.size >= 48) cache.delete(cache.keys().next().value!);
+  cache.set(key, value);
+}
 
 async function safeMtime(target: string): Promise<number> {
   try {
@@ -149,8 +153,7 @@ export function registerCompletionHandlers(): void {
     if (cached && cached.signature === signature) return cached.value;
 
     const value = await buildContext(resolved);
-    if (contextCache.size >= MAX_ENTRIES) contextCache.clear();
-    contextCache.set(resolved, { signature, value });
+    cacheResult(contextCache, resolved, { signature, value });
     return value;
   });
 
@@ -173,8 +176,7 @@ export function registerCompletionHandlers(): void {
         files
       };
 
-      if (dirCache.size >= MAX_ENTRIES) dirCache.clear();
-      dirCache.set(resolved, { signature: mtime, value });
+      cacheResult(dirCache, resolved, { signature: mtime, value });
       return value;
     }
   );

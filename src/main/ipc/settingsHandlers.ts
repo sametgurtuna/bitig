@@ -26,6 +26,8 @@ const MIME_BY_EXTENSION: Record<string, string> = {
 export function registerSettingsHandlers(settingsStore: SettingsStore): void {
   ipcMain.handle(SETTINGS_CHANNELS.get, () => settingsStore.get());
 
+  ipcMain.handle(SETTINGS_CHANNELS.refreshProfiles, () => settingsStore.refreshProfiles());
+
   ipcMain.on(SETTINGS_CHANNELS.set, (_event, patch: BitigSettingsPatch) => {
     settingsStore.update(patch);
   });

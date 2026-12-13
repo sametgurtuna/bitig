@@ -1,5 +1,6 @@
 import { buildFontStack, type AppearanceController } from './appearance';
 import { loadUsableFonts, type FontInfo } from './fonts';
+import type { UpdateStatus } from '../../shared/updaterTypes';
 import type { BitigTheme } from '../../shared/themeTypes';
 import type { BackgroundImageFit, BitigSettings } from '../../shared/settingsTypes';
 import {
@@ -51,6 +52,7 @@ const LANGUAGE_OPTIONS: { value: UiLanguage; label: () => string }[] = [
 
 export class SettingsPanel {
   private isOpen = false;
+  private unsubscribeUpdater?: () => void;
   // The font list requires spawning PowerShell + hundreds of canvas
   // measurements; it's loaded once on first open, not on every render.
   private fonts: FontInfo[] | null = null;
@@ -66,9 +68,9 @@ export class SettingsPanel {
     private readonly terminalShellEl: HTMLElement,
     private readonly toggleBtn: HTMLButtonElement,
     private readonly appearance: AppearanceController,
-    private readonly keybindings: KeybindingManager
+    private readonly keybindings: KeybindingManager,
+    private readonly onClose: () => void
   ) {
-    this.toggleBtn.addEventListener('click', () => this.toggle());
     this.appearance.onChange(() => {
       if (this.isOpen) this.render();
     });
@@ -85,9 +87,10 @@ export class SettingsPanel {
     this.terminalShellEl.classList.add('hidden');
     this.panelEl.classList.remove('hidden');
     this.toggleBtn.classList.add('active');
+    this.toggleBtn.setAttribute('aria-expanded', 'true');
     document.addEventListener('keydown', this.handleKeydown, true);
     this.render();
-    void this.ensureFontsLoaded();
+    this.panelEl.querySelector<HTMLInputElement>('.settings-search-input')?.focus();
   }
 
   /** Loads the font list once; re-renders the panel when done. */
@@ -102,24 +105,32 @@ export class SettingsPanel {
       this.fonts = [];
     } finally {
       this.fontsLoading = false;
-      if (this.isOpen) this.render();
+      if (this.isOpen && (this.activeGroup === 'appearance' || this.searchQuery.trim())) this.render();
     }
   }
 
   /** Ayarlari belirli bir grupla acar (or. profil menusundeki "Profilleri duzenle"). */
   openGroup(groupId: string): void {
     this.activeGroup = groupId;
+    this.searchQuery = '';
     if (this.isOpen) this.render();
     else this.open();
   }
 
   close(): void {
+    if (!this.isOpen) return;
     this.isOpen = false;
+    this.searchQuery = '';
+    this.unsubscribeUpdater?.();
+    this.unsubscribeUpdater = undefined;
+    this.panelEl.replaceChildren();
+    this.toggleBtn.setAttribute('aria-expanded', 'false');
     this.recordingActionId = null;
     this.panelEl.classList.add('hidden');
     this.terminalShellEl.classList.remove('hidden');
     this.toggleBtn.classList.remove('active');
     document.removeEventListener('keydown', this.handleKeydown, true);
+    this.onClose();
   }
 
   private readonly handleKeydown = (event: KeyboardEvent): void => {
@@ -146,7 +157,14 @@ export class SettingsPanel {
       return;
     }
 
-    if (event.key === 'Escape') this.close();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (this.searchQuery) {
+        this.searchQuery = '';
+        this.render();
+      } else this.close();
+    }
   };
 
   private render(): void {
@@ -154,31 +172,36 @@ export class SettingsPanel {
     if (!state) return;
     const { themes, settings } = state;
 
-    const groupSections: Record<string, HTMLElement[]> = {
-      appearance: [
+    this.unsubscribeUpdater?.();
+    this.unsubscribeUpdater = undefined;
+    const searching = Boolean(this.searchQuery.trim());
+    if (searching || this.activeGroup === 'appearance') void this.ensureFontsLoaded();
+    const groupSections: Record<string, () => HTMLElement[]> = {
+      appearance: () => [
         this.buildLanguageSection(settings),
         this.buildThemeSection(themes, settings),
         this.buildFontSection(settings),
         this.buildOpacitySection(settings),
         this.buildBackgroundImageSection(settings)
       ],
-      terminal: [this.buildProfileSection(settings), this.buildTerminalAdvancedSection(settings)],
-      keyboard: [this.buildKeybindingsSection(settings)],
-      ai: [this.buildBilgeAiSection(settings)],
-      cockpit: [this.buildCockpitSection(settings)],
-      notifications: [this.buildTelemetrySection(settings)],
-      plugins: [this.buildPluginsSection()],
-      about: [this.buildAboutSection()]
+      terminal: () => [this.buildProfileSection(settings), this.buildTerminalAdvancedSection(settings)],
+      keyboard: () => [this.buildKeybindingsSection(settings)],
+      ai: () => [this.buildBilgeAiSection(settings)],
+      cockpit: () => [this.buildCockpitSection(settings)],
+      notifications: () => [this.buildTelemetrySection(settings)],
+      plugins: () => [this.buildPluginsSection()],
+      about: () => [this.buildAboutSection()]
     };
 
     const content = document.createElement('div');
     content.className = 'settings-content';
     for (const group of NAV_GROUPS) {
+      if (!searching && group.id !== this.activeGroup) continue;
       const groupEl = document.createElement('div');
       groupEl.className = 'settings-group';
       groupEl.dataset.group = group.id;
       if (group.id !== this.activeGroup) groupEl.classList.add('hidden');
-      groupEl.append(...(groupSections[group.id] || []));
+      groupEl.append(...groupSections[group.id]());
       content.appendChild(groupEl);
     }
     content.appendChild(this.buildResetSection());
@@ -187,12 +210,20 @@ export class SettingsPanel {
     body.className = 'settings-body';
     body.append(this.buildNav(), content);
 
-    this.panelEl.replaceChildren(this.buildHeader(), body);
+    // Keep the search field mounted across filtering, font loading and preference updates.
+    const previous = this.panelEl.querySelector('.settings-body');
+    if (previous) {
+      const input = this.panelEl.querySelector<HTMLInputElement>('.settings-search-input');
+      if (input && input.value !== this.searchQuery) input.value = this.searchQuery;
+      const oldContent = previous.querySelector('.settings-content');
+      const scrollTop = oldContent?.scrollTop ?? 0;
+      const samePage = oldContent?.firstElementChild?.getAttribute('data-group') === this.activeGroup;
+      previous.replaceWith(body);
+      if (samePage && !searching) content.scrollTop = scrollTop;
+    } else this.panelEl.replaceChildren(this.buildHeader(), body);
+    if (searching) this.applySearchFilter();
   }
 
-  /** The left icon rail; clicking a group swaps the visible section without
-   *  rebuilding the whole panel (`render()` is still called, but each
-   *  group's DOM was already built - only visibility toggles). */
   private buildNav(): HTMLElement {
     const nav = document.createElement('nav');
     nav.className = 'settings-nav';
@@ -239,18 +270,11 @@ export class SettingsPanel {
     searchInput.value = this.searchQuery;
     searchInput.spellcheck = false;
 
-    searchInput.addEventListener('input', (e) => {
-      this.searchQuery = (e.target as HTMLInputElement).value;
-      this.applySearchFilter();
-    });
-
-    searchInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.searchQuery) {
-        e.stopPropagation();
-        this.searchQuery = '';
-        searchInput.value = '';
-        this.applySearchFilter();
-      }
+    searchInput.addEventListener('input', () => {
+      const wasSearching = Boolean(this.searchQuery.trim());
+      this.searchQuery = searchInput.value;
+      if (wasSearching !== Boolean(this.searchQuery.trim())) this.render();
+      else this.applySearchFilter();
     });
 
     searchWrap.appendChild(searchInput);
@@ -433,7 +457,28 @@ export class SettingsPanel {
       profileList.appendChild(badge);
     }
 
+    const refresh = document.createElement('button');
+    refresh.type = 'button';
+    refresh.className = 'settings-btn-secondary';
+    refresh.textContent = t('profiles.refresh');
+    refresh.addEventListener('click', async () => {
+      refresh.disabled = true;
+      try {
+        await window.bitig.settings.refreshProfiles();
+      } finally {
+        refresh.disabled = false;
+      }
+    });
     section.append(desc, row, profileList);
+    if (!profiles.some((p) => /(?:^|[\\/])pwsh(?:\.exe)?$/i.test(p.command))) {
+      const tip = document.createElement('p');
+      tip.className = 'settings-desc';
+      const command = document.createElement('code');
+      command.textContent = 'winget install --id Microsoft.PowerShell --source winget';
+      tip.append(t('profiles.install'), ' ', command);
+      section.appendChild(tip);
+    }
+    section.appendChild(refresh);
     return section;
   }
 
@@ -535,7 +580,7 @@ export class SettingsPanel {
     scrollLabel.textContent = t('term.scrollback');
     const scrollSelect = document.createElement('select');
     scrollSelect.className = 'settings-select';
-    const scrollOptions = [5000, 10000, 20000, 50000];
+    const scrollOptions = [1000, 2000, 5000, 10000, 20000, 50000];
     const currentScroll = settings.terminal.scrollback ?? 10000;
     for (const val of scrollOptions) {
       const opt = document.createElement('option');
@@ -712,7 +757,7 @@ export class SettingsPanel {
     setButton(t('about.update.check'), 'refresh');
     checkBtn.onclick = () => void runCheck();
 
-    window.bitig.updater.onStatusChanged((status) => {
+    const showUpdate = (status: UpdateStatus): void => {
       if (status.status === 'downloading' && status.progress) {
         progressWrap.classList.remove('hidden');
         progressBar.style.width = `${status.progress.percent}%`;
@@ -738,6 +783,14 @@ export class SettingsPanel {
         setButton(t('about.update.retry'), 'refresh');
         checkBtn.onclick = () => void runCheck();
       }
+    };
+    let receivedEvent = false;
+    this.unsubscribeUpdater = window.bitig.updater.onStatusChanged((status) => {
+      receivedEvent = true;
+      showUpdate(status);
+    });
+    void window.bitig.updater.getStatus().then((status) => {
+      if (!receivedEvent && checkBtn.isConnected) showUpdate(status);
     });
 
     // Baglantilar

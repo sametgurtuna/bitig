@@ -13,11 +13,15 @@ import { icon } from './icons';
 import { kbdKeys } from './modal';
 import type { ActionId } from '../../shared/actionTypes';
 import type { SettingsPanel } from './settingsPanel';
-import type { CommandPalette } from './commandPalette';
-import type { BetikModal } from './betikModal';
-import type { HistoryModal } from './historyModal';
-import type { BilgeModal } from './bilgeModal';
-import type { OtagModal } from './otagModal';
+
+// Share an in-flight import, but let a later click retry if loading failed.
+function lazy<T>(load: () => Promise<T>): () => Promise<T> {
+  let pending: Promise<T> | undefined;
+  return () => pending ??= load().catch((error) => {
+    pending = undefined;
+    throw error;
+  });
+}
 
 /**
  * Uygulama girisi: title bar davranisini baglar, gorunum (tema/opaklik/
@@ -26,11 +30,8 @@ import type { OtagModal } from './otagModal';
  */
 async function bootstrap(): Promise<void> {
   // Dil, herhangi bir bilesen metin uretmeden once cozulmeli.
-  try {
-    initI18n((await window.bitig.settings.get()).language);
-  } catch {
-    initI18n('auto');
-  }
+  const [settings, themes] = await Promise.all([window.bitig.settings.get(), window.bitig.theme.list()]);
+  initI18n(settings.language);
   initTitleBar();
 
   const rootEl = document.getElementById('terminal-root');
@@ -53,23 +54,13 @@ async function bootstrap(): Promise<void> {
   const sessionManager = new SessionManager();
 
   let tabStore: TabStore;
-  let bilgeModalInstance: BilgeModal | undefined;
-  let bilgeModalPromise: Promise<BilgeModal> | undefined;
-  const getBilgeModal = (): Promise<BilgeModal> => {
-    if (bilgeModalInstance) return Promise.resolve(bilgeModalInstance);
-    if (!bilgeModalPromise) {
-      bilgeModalPromise = import('./bilgeModal').then(({ BilgeModal }) => {
-        bilgeModalInstance = new BilgeModal(appEl, tabStore);
-        return bilgeModalInstance;
-      });
-    }
-    return bilgeModalPromise;
-  };
-
+  let settingsPanel: SettingsPanel | undefined;
+  const getBilgeModal = lazy(async () => new (await import('./bilgeModal')).BilgeModal(appEl, tabStore));
+  const openBilge = (): void => void getBilgeModal().then((modal) => modal.open());
   const statusBar = new StatusBar(appEl, {
     onOpenPort: (port) => void window.bitig.cockpit.openUrl(`http://localhost:${port}`),
     onToggleBroadcast: () => tabStore.toggleBroadcast(),
-    onOpenBilge: () => void getBilgeModal().then((modal) => modal.open())
+    onOpenBilge: openBilge
   });
 
   const pluginRuntime = new PluginRuntime(statusBar, keybindings);
@@ -84,82 +75,34 @@ async function bootstrap(): Promise<void> {
     confirmModal,
     statusBar,
     sessionManager,
-    () => void getBilgeModal().then((modal) => modal.open())
+    openBilge,
+    () => settingsPanel?.close()
   );
 
-  let settingsPanel: SettingsPanel | undefined;
-  let settingsPanelPromise: Promise<SettingsPanel> | undefined;
-  const getSettingsPanel = (): Promise<SettingsPanel> => {
-    if (settingsPanel) return Promise.resolve(settingsPanel);
-    if (!settingsPanelPromise) {
-      settingsPanelPromise = import('./settingsPanel').then(({ SettingsPanel: Panel }) => {
-        settingsPanel = new Panel(settingsPanelEl, terminalShellEl, settingsBtn, appearance, keybindings);
-        return settingsPanel;
-      });
-    }
-    return settingsPanelPromise;
-  };
+  const getSettingsPanel = lazy(async () => {
+    const { SettingsPanel } = await import('./settingsPanel');
+    settingsPanel = new SettingsPanel(
+      settingsPanelEl, terminalShellEl, settingsBtn, appearance, keybindings,
+      () => tabStore.focusActivePane()
+    );
+    return settingsPanel;
+  });
+  const getBetikModal = lazy(async () => new (await import('./betikModal')).BetikModal(appEl, tabStore));
+  const getHistoryModal = lazy(async () => new (await import('./historyModal')).HistoryModal(appEl, tabStore));
+  const getOtagModal = lazy(async () => new (await import('./otagModal')).OtagModal(appEl, tabStore));
+  const getCommandPalette = lazy(async () => {
+    const { CommandPalette } = await import('./commandPalette');
+    return new CommandPalette(
+      appEl, tabStore, appearance, keybindings,
+      (snippet) => void getBetikModal().then((modal) => modal.openSnippet(snippet)),
+      pluginRuntime
+    );
+  });
 
-  let betikModal: BetikModal | undefined;
-  let betikModalPromise: Promise<BetikModal> | undefined;
-  const getBetikModal = (): Promise<BetikModal> => {
-    if (betikModal) return Promise.resolve(betikModal);
-    if (!betikModalPromise) {
-      betikModalPromise = import('./betikModal').then(({ BetikModal: Modal }) => {
-        betikModal = new Modal(appEl, tabStore);
-        return betikModal;
-      });
-    }
-    return betikModalPromise;
-  };
-
-  let historyModal: HistoryModal | undefined;
-  let historyModalPromise: Promise<HistoryModal> | undefined;
-  const getHistoryModal = (): Promise<HistoryModal> => {
-    if (historyModal) return Promise.resolve(historyModal);
-    if (!historyModalPromise) {
-      historyModalPromise = import('./historyModal').then(({ HistoryModal: Modal }) => {
-        historyModal = new Modal(appEl, tabStore);
-        return historyModal;
-      });
-    }
-    return historyModalPromise;
-  };
-
-  let otagModal: OtagModal | undefined;
-  let otagModalPromise: Promise<OtagModal> | undefined;
-  const getOtagModal = (): Promise<OtagModal> => {
-    if (otagModal) return Promise.resolve(otagModal);
-    if (!otagModalPromise) {
-      otagModalPromise = import('./otagModal').then(({ OtagModal: Modal }) => {
-        otagModal = new Modal(appEl, tabStore);
-        return otagModal;
-      });
-    }
-    return otagModalPromise;
-  };
-
-  let commandPalette: CommandPalette | undefined;
-  let commandPalettePromise: Promise<CommandPalette> | undefined;
-  const getCommandPalette = (): Promise<CommandPalette> => {
-    if (commandPalette) return Promise.resolve(commandPalette);
-    if (!commandPalettePromise) {
-      commandPalettePromise = import('./commandPalette').then(({ CommandPalette: Palette }) => {
-        commandPalette = new Palette(
-          appEl,
-          tabStore,
-          appearance,
-          keybindings,
-          (snippet) => void getBetikModal().then((modal) => modal.openSnippet(snippet)),
-          pluginRuntime
-        );
-        return commandPalette;
-      });
-    }
-    return commandPalettePromise;
-  };
-
-  keybindings.registerAction('settings.toggle', () => void getSettingsPanel().then((panel) => panel.toggle()));
+  const toggleSettings = (): void => void getSettingsPanel().then((panel) => panel.toggle());
+  settingsBtn.setAttribute('aria-expanded', 'false');
+  settingsBtn.addEventListener('click', toggleSettings);
+  keybindings.registerAction('settings.toggle', toggleSettings);
   keybindings.registerAction('palette.toggle', () => void getCommandPalette().then((palette) => palette.toggle()));
   keybindings.registerAction('betik.toggle', () => void getBetikModal().then((modal) => modal.toggle()));
   keybindings.registerAction('history.search', () => void getHistoryModal().then((modal) => modal.toggle()));
@@ -168,7 +111,7 @@ async function bootstrap(): Promise<void> {
 
   // Ilk sekme acilmadan once aktif tema/opaklik/arkaplan uygulanmis olsun;
   // TabStore.createTab() zaten guncel temayla (currentTerminalTheme) acar.
-  await appearance.init(tabStore);
+  appearance.init(tabStore, settings, themes);
 
   // CLI veya Explorer'dan gelen CWD argumanini URL query'den oku
   const urlParams = new URLSearchParams(window.location.search);

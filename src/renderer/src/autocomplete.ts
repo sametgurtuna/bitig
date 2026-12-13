@@ -1,7 +1,6 @@
 import type { PaneLeaf, InlineSuggestionHost } from './panes';
 import type { CompletionContext, DirEntriesResult } from '../../shared/completionTypes';
-import type { HistoryEntry } from '../../shared/historyTypes';
-import { CommandTrie } from './trie';
+import { sharedHistory } from './historyIndex';
 
 /**
  * Akilli komut ve dosya/dizin tamamlama (inline ghost text).
@@ -150,9 +149,6 @@ export class InlineSuggestions implements InlineSuggestionHost {
   private suggestion = '';
   private enabled = true;
   private muted = false;
-  private history: HistoryEntry[] = [];
-  /** Bu oturumda calistirilanlar - gecmis dosyasina yazilmadan da bilinir. */
-  private sessionHistory: string[] = [];
   private context: CompletionContext | null = null;
   private contextCwd = '';
   private contextFetchedAt = 0;
@@ -173,15 +169,7 @@ export class InlineSuggestions implements InlineSuggestionHost {
     rowsWidth: number;
   } | null = null;
 
-  /** Hizli O(k) onek arama agaclari */
-  private readonly historyTrie = new CommandTrie();
-  private readonly staticTrie = new CommandTrie();
-
-  constructor(private readonly options: InlineSuggestionsOptions) {
-    for (const cmd of BUILTIN_COMMANDS) {
-      this.staticTrie.insert(cmd, 120);
-    }
-  }
+  constructor(private readonly options: InlineSuggestionsOptions) {}
 
   attach(leaf: PaneLeaf): void {
     this.leaf = leaf;
@@ -214,7 +202,7 @@ export class InlineSuggestions implements InlineSuggestionHost {
       () => resizeDisposable.dispose()
     );
 
-    void this.refreshHistory();
+    sharedHistory();
   }
 
   setEnabled(enabled: boolean): void {
@@ -326,11 +314,8 @@ export class InlineSuggestions implements InlineSuggestionHost {
     const leaf = this.leaf;
     if (!leaf || !this.suggestion) return;
     const remainder = this.suggestion;
-    this.buffer += remainder;
     this.clearSuggestion();
-    window.bitig.pty.write(leaf.id, remainder);
-    // Kalan satir icin (or. `cd Desktop/` sonrasi `Desktop` icerigi) yeni bir oneri uret.
-    this.update();
+    leaf.terminal.input(remainder, true);
   }
 
   /** Onerinin yalnizca bir sonraki kelimesini/yol parcasini kabul eder. */
@@ -339,28 +324,17 @@ export class InlineSuggestions implements InlineSuggestionHost {
     if (!leaf || !this.suggestion) return;
     const match = /^\s*[^\s/\\]*[\s/\\]?/.exec(this.suggestion);
     const chunk = match && match[0] ? match[0] : this.suggestion;
-    this.buffer += chunk;
-    window.bitig.pty.write(leaf.id, chunk);
-    this.update();
+    this.clearSuggestion();
+    leaf.terminal.input(chunk, true);
   }
 
   private commit(): void {
-    const command = this.buffer.trim();
     this.buffer = '';
     this.muted = false;
     this.clearSuggestion();
-    if (command) {
-      // En son calistirilan komut bir sonraki onerilerde hemen kullanilabilsin.
-      this.sessionHistory = [
-        command,
-        ...this.sessionHistory.filter((entry) => entry !== command)
-      ].slice(0, 100);
-      void this.refreshHistory();
-    }
     // Komut dosya sistemini degistirmis olabilir (mkdir, git checkout, cd ...).
     this.contextFetchedAt = 0;
     this.dirEntriesCache.clear();
-    void this.refreshContext();
   }
 
   private update(): void {
@@ -387,7 +361,8 @@ export class InlineSuggestions implements InlineSuggestionHost {
 
   private findBest(line: string): string | null {
     const lower = line.toLowerCase();
-    const scores = new Map<string, number>();
+    let bestText: string | null = null;
+    let bestScore = -Infinity;
 
     /** Yalniz gercek onek eslesmeleri aday olabilir. */
     const add = (text: string, weight: number): void => {
@@ -397,8 +372,10 @@ export class InlineSuggestions implements InlineSuggestionHost {
       const caseBonus = text.startsWith(line) ? 30 : 0;
       // Kisa tamamlamalar daha guvenli: uzayan ek kadar kucuk ceza.
       const score = weight + caseBonus - Math.min(60, (text.length - line.length) * 0.5);
-      const previous = scores.get(text);
-      if (previous === undefined || score > previous) scores.set(text, score);
+      if (score > bestScore) {
+        bestScore = score;
+        bestText = text;
+      }
     };
 
     const cwd = this.options.getCwd();
@@ -409,14 +386,7 @@ export class InlineSuggestions implements InlineSuggestionHost {
       this.addPathCompletions(pathToken, cwd, add);
     }
 
-    // 2. Komut gecmisi - Trie uzerinden O(k) anlik onek aramasi
-    const historyCandidates = this.historyTrie.findPrefix(line, 15);
-    for (const candidate of historyCandidates) {
-      add(candidate.text, candidate.weight);
-    }
-
-    // Bu oturumda calistirilanlar her zaman cok tazedir.
-    this.sessionHistory.forEach((command, index) => add(command, 820 - index * 4));
+    sharedHistory().forPrefix(lower, cwd, add);
 
     // 3. Proje baglami (package scripts & make targets)
     if (this.context) {
@@ -433,20 +403,7 @@ export class InlineSuggestions implements InlineSuggestionHost {
       for (const target of this.context.makeTargets) add(target, 900);
     }
 
-    // 4. Yerlesik sozluk - Trie uzerinden O(k) onek aramasi
-    const staticCandidates = this.staticTrie.findPrefix(line, 5);
-    for (const candidate of staticCandidates) {
-      add(candidate.text, candidate.weight);
-    }
-
-    let bestText: string | null = null;
-    let bestScore = -Infinity;
-    for (const [text, score] of scores) {
-      if (score > bestScore) {
-        bestScore = score;
-        bestText = text;
-      }
-    }
+    for (const cmd of BUILTIN_COMMANDS) add(cmd, 120);
     return bestText;
   }
 
@@ -596,6 +553,7 @@ export class InlineSuggestions implements InlineSuggestionHost {
     this.pendingFetches.add(cacheKey);
     try {
       const result = await window.bitig.completion.dirEntries(cwd, dirPart);
+      if (this.dirEntriesCache.size >= 16) this.dirEntriesCache.delete(this.dirEntriesCache.keys().next().value!);
       this.dirEntriesCache.set(cacheKey, {
         timestamp: Date.now(),
         result
@@ -617,39 +575,21 @@ export class InlineSuggestions implements InlineSuggestionHost {
     }
   }
 
-  private async refreshHistory(): Promise<void> {
-    try {
-      this.history = await window.bitig.history.list();
-      this.rebuildHistoryTrie();
-    } catch {
-      // gecmis okunamadiysa oturum gecmisi + yerlesik sozlukle devam
-    }
-  }
-
-  private rebuildHistoryTrie(): void {
-    this.historyTrie.clear();
-    const now = Date.now();
-    const cwd = this.options.getCwd();
-    for (const entry of this.history) {
-      const ageHours = Math.max(0, now - entry.timestamp) / 3_600_000;
-      const recency = ageHours < 1 ? 140 : ageHours < 24 ? 100 : ageHours < 24 * 7 ? 55 : 15;
-      const frequency = Math.min(80, Math.log2(entry.count + 1) * 24);
-      const sameCwd = cwd && entry.cwd && samePath(entry.cwd, cwd) ? 90 : 0;
-      const failed = entry.exitCode ? -70 : 0;
-      const weight = 500 + recency + frequency + sameCwd + failed;
-      this.historyTrie.insert(entry.command, weight);
-    }
-  }
-
   private async refreshContext(): Promise<void> {
     const cwd = this.options.getCwd();
     if (!cwd) return;
     const fresh = cwd === this.contextCwd && Date.now() - this.contextFetchedAt < CONTEXT_TTL_MS;
     if (fresh) return;
+    if (this.contextCwd !== cwd) {
+      this.context = null;
+      this.dirEntriesCache.clear();
+    }
     this.contextCwd = cwd;
     this.contextFetchedAt = Date.now();
     try {
-      this.context = await window.bitig.completion.context(cwd);
+      const context = await window.bitig.completion.context(cwd);
+      if (this.contextCwd !== cwd || !this.leaf) return;
+      this.context = context;
       // Calisma dizininin kokunu dirEntries onbelleklerine de hemen ekle
       if (this.context) {
         this.dirEntriesCache.set(`${cwd}:::`, {
@@ -692,7 +632,7 @@ export class InlineSuggestions implements InlineSuggestionHost {
     const leaf = this.leaf;
     if (!leaf) return null;
 
-    const rowsEl = leaf.terminal.element?.querySelector('.xterm-rows') as HTMLElement | null;
+    const rowsEl = leaf.terminal.element?.querySelector('.xterm-screen') as HTMLElement | null;
     if (!rowsEl || rowsEl.clientWidth === 0) return null;
 
     const rowsRect = rowsEl.getBoundingClientRect();
@@ -724,7 +664,7 @@ export class InlineSuggestions implements InlineSuggestionHost {
     }
 
     const buffer = leaf.terminal.buffer.active;
-    const viewportRow = buffer.cursorY;
+    const viewportRow = buffer.baseY + buffer.cursorY - buffer.viewportY;
 
     if (viewportRow < 0 || viewportRow >= leaf.terminal.rows) {
       ghost.style.display = 'none';
@@ -742,11 +682,4 @@ export class InlineSuggestions implements InlineSuggestionHost {
     ghost.style.fontSize = `${leaf.terminal.options.fontSize ?? 14}px`;
     ghost.style.maxWidth = `${Math.max(0, rowsWidth - buffer.cursorX * cellWidth)}px`;
   }
-}
-
-/** Windows yollari buyuk/kucuk harf ve ayirac farkina duyarsiz karsilastirilir. */
-function samePath(a: string, b: string): boolean {
-  const normalize = (value: string): string =>
-    value.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
-  return normalize(a) === normalize(b);
 }

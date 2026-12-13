@@ -3,6 +3,8 @@
 
 export const PTY_CHANNELS = {
   create: 'pty:create',
+  ready: 'pty:ready',
+  ack: 'pty:ack',
   write: 'pty:write',
   resize: 'pty:resize',
   dispose: 'pty:dispose',

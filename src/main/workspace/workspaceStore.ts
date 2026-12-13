@@ -16,10 +16,10 @@ export class WorkspaceStore {
     this.filePath = path.join(userData, 'workspaces.json');
   }
 
-  load(): void {
+  load(profileId: string): void {
     try {
       if (!fs.existsSync(this.filePath)) {
-        this.workspaces = this.getDefaultWorkspaces();
+        this.workspaces = this.getDefaultWorkspaces(profileId);
         this.persist();
         return;
       }
@@ -28,11 +28,11 @@ export class WorkspaceStore {
       if (Array.isArray(parsed)) {
         this.workspaces = parsed;
       } else {
-        this.workspaces = this.getDefaultWorkspaces();
+        this.workspaces = this.getDefaultWorkspaces(profileId);
       }
     } catch (e) {
       console.error('[Bitig] Workspaces could not be loaded, using defaults:', e);
-      this.workspaces = this.getDefaultWorkspaces();
+      this.workspaces = this.getDefaultWorkspaces(profileId);
     }
   }
 
@@ -46,7 +46,7 @@ export class WorkspaceStore {
     }
   }
 
-  private getDefaultWorkspaces(): BitigWorkspace[] {
+  private getDefaultWorkspaces(profileId: string): BitigWorkspace[] {
     return [
       {
         id: 'fullstack-dev',
@@ -57,7 +57,7 @@ export class WorkspaceStore {
         tabs: [
           {
             title: 'Development',
-            profileId: 'powershell',
+            profileId,
             root: {
               kind: 'split',
               direction: 'row',
@@ -65,13 +65,13 @@ export class WorkspaceStore {
               children: [
                 {
                   kind: 'leaf',
-                  profileId: 'powershell',
+                  profileId,
                   title: 'Frontend (Vite)',
                   cwd: process.cwd()
                 },
                 {
                   kind: 'leaf',
-                  profileId: 'powershell',
+                  profileId,
                   title: 'Backend API',
                   cwd: process.cwd()
                 }
@@ -80,10 +80,10 @@ export class WorkspaceStore {
           },
           {
             title: 'Docker & Services',
-            profileId: 'powershell',
+            profileId,
             root: {
               kind: 'leaf',
-              profileId: 'powershell',
+              profileId,
               title: 'Services',
               cwd: process.cwd()
             }

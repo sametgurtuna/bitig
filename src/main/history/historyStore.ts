@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { app } from 'electron';
-import type { HistoryEntry } from '../../shared/historyTypes';
+import type { HistoryChange, HistoryEntry } from '../../shared/historyTypes';
 
 const MAX_HISTORY_ENTRIES = 5000;
 
@@ -52,22 +52,22 @@ export class HistoryStore {
     return this.cachedSorted;
   }
 
-  add(command: string, cwd?: string, durationMs?: number, exitCode?: number): HistoryEntry[] {
+  add(command: string, cwd?: string, durationMs?: number, exitCode?: number): HistoryChange | undefined {
     const sanitized = maskSecrets(command.trim());
-    if (!sanitized) return this.list();
+    if (!sanitized) return;
 
     const existingIndex = this.entries.findIndex((e) => e.command === sanitized);
     const now = Date.now();
 
-    if (existingIndex >= 0) {
-      const existing = this.entries[existingIndex];
-      existing.count += 1;
-      existing.timestamp = now;
-      if (cwd) existing.cwd = cwd;
-      if (durationMs !== undefined) existing.lastDurationMs = durationMs;
-      if (exitCode !== undefined) existing.exitCode = exitCode;
+    let entry = this.entries[existingIndex];
+    if (entry) {
+      entry.count += 1;
+      entry.timestamp = now;
+      if (cwd) entry.cwd = cwd;
+      if (durationMs !== undefined) entry.lastDurationMs = durationMs;
+      if (exitCode !== undefined) entry.exitCode = exitCode;
     } else {
-      this.entries.push({
+      entry = {
         id: `h-${crypto.randomUUID().slice(0, 8)}`,
         command: sanitized,
         timestamp: now,
@@ -75,16 +75,14 @@ export class HistoryStore {
         cwd,
         lastDurationMs: durationMs,
         exitCode
-      });
+      };
+      this.entries.push(entry);
     }
 
-    if (this.entries.length > MAX_HISTORY_ENTRIES) {
-      this.entries = this.entries.slice(this.entries.length - MAX_HISTORY_ENTRIES);
-    }
-
+    const removedId = this.entries.length > MAX_HISTORY_ENTRIES ? this.entries.shift()?.id : undefined;
     this.cachedSorted = null;
     this.schedulePersist();
-    return this.list();
+    return { entry, removedId };
   }
 
   clear(): HistoryEntry[] {
@@ -116,7 +114,7 @@ export class HistoryStore {
       const raw = fs.readFileSync(this.filePath, 'utf-8');
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) {
-        return parsed as HistoryEntry[];
+        return parsed.filter((e) => typeof e?.command === 'string').slice(-MAX_HISTORY_ENTRIES);
       }
       return [];
     } catch (error) {

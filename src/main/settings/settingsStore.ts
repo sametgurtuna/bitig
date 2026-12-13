@@ -7,7 +7,7 @@ import { DEFAULT_KEYBINDINGS } from '../../shared/actionTypes';
 import { DEFAULT_COCKPIT_SETTINGS } from '../../shared/cockpitTypes';
 import { DEFAULT_QUAKE_SETTINGS } from '../../shared/quakeTypes';
 import { DEFAULT_AI_SETTINGS } from '../../shared/aiTypes';
-import { discoverProfiles } from '../pty/profileDiscovery';
+import { discoverProfiles, preferPowerShell7 } from '../pty/profileDiscovery';
 
 const DEFAULT_SETTINGS: BitigSettings = {
   schemaVersion: 1,
@@ -88,21 +88,8 @@ export class SettingsStore {
   private watchDebounceTimer: NodeJS.Timeout | null = null;
 
   async load(): Promise<void> {
-    this.settings = this.readFromDisk();
-
-    // Eger ilk acilissa veya profiller tanimli degilse sistemdeki kabuklari kesfet
-    if (!this.settings.profiles || this.settings.profiles.length === 0) {
-      try {
-        const discovered = await discoverProfiles();
-        if (discovered.length > 0) {
-          this.settings.profiles = discovered;
-          this.settings.defaultProfileId = discovered[0].id;
-        }
-      } catch (err) {
-        console.error('[Bitig] Profil kesfi sirasinda hata:', err);
-      }
-    }
-
+    const saved = this.readFromDisk();
+    this.settings = { ...saved, ...preferPowerShell7(saved.profiles, saved.defaultProfileId) };
     this.persist(); // eksik alanlari tamamlanmis haliyle diske yaz
 
     fs.watch(this.filePath, { persistent: false }, () => {
@@ -134,7 +121,7 @@ export class SettingsStore {
       ...DEFAULT_SETTINGS,
       appearance: { ...DEFAULT_SETTINGS.appearance },
       terminal: { ...DEFAULT_SETTINGS.terminal },
-      profiles: [...DEFAULT_SETTINGS.profiles],
+      ...preferPowerShell7(DEFAULT_PROFILES, DEFAULT_SETTINGS.defaultProfileId),
       keybindings: { ...DEFAULT_SETTINGS.keybindings },
       telemetry: { ...DEFAULT_SETTINGS.telemetry },
       cockpit: { ...DEFAULT_SETTINGS.cockpit },
@@ -144,6 +131,13 @@ export class SettingsStore {
     this.persist();
     this.notify();
     return this.settings;
+  }
+
+  async refreshProfiles(): Promise<void> {
+    const discovered = await discoverProfiles();
+    const { profiles, defaultProfileId } = this.settings;
+    const added = discovered.filter((candidate) => !profiles.some((p) => p.id === candidate.id));
+    this.update(preferPowerShell7([...profiles, ...added], defaultProfileId));
   }
 
   update(patch: BitigSettingsPatch): BitigSettings {

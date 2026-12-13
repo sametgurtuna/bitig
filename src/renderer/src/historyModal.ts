@@ -33,7 +33,13 @@ export class HistoryModal {
         [['Shift', 'Enter'], t('history.hint.insert')],
         [['Esc'], t('common.close')]
       ],
-      onClose: () => this.disarmClear()
+      onClose: () => {
+        this.disarmClear();
+        this.entries = [];
+        this.filtered = [];
+        this.inputEl.value = '';
+        this.listEl.replaceChildren();
+      }
     });
 
     const searchRow = document.createElement('div');
@@ -81,7 +87,7 @@ export class HistoryModal {
   private filterEntries(): void {
     const query = this.inputEl.value.trim();
     if (!query) {
-      this.filtered = this.entries.map((entry) => ({ entry, indices: [] }));
+      this.filtered = this.entries.slice(0, 200).map((entry) => ({ entry, indices: [] }));
     } else {
       const scored: (ScoredEntry & { score: number })[] = [];
       for (const entry of this.entries) {
@@ -89,7 +95,7 @@ export class HistoryModal {
         if (res.matches) scored.push({ entry, indices: res.highlightIndices, score: res.score });
       }
       scored.sort((a, b) => b.score - a.score);
-      this.filtered = scored;
+      this.filtered = scored.slice(0, 200);
     }
     this.selectedIndex = 0;
     this.renderList();
@@ -125,7 +131,7 @@ export class HistoryModal {
     }
 
     // Cok uzun gecmislerde DOM'u sismemek icin ilk 200 sonuc yeterli.
-    this.filtered.slice(0, 200).forEach(({ entry, indices }, index) => {
+    this.filtered.forEach(({ entry, indices }, index) => {
       const row = document.createElement('div');
       row.className = 'bx-row';
       row.setAttribute('role', 'option');

@@ -6,6 +6,8 @@ export interface ShellProfile {
   command: string;
   args: string[];
   startingDirectory?: string;
+  /** Bitig manages the path when PowerShell is moved or uninstalled. */
+  autoDetected?: boolean;
   icon?: string; // 'powershell' | 'cmd' | 'bash' | 'linux' | 'terminal'
   color?: string;
 }

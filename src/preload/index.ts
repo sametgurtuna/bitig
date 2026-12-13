@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron';
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import { PTY_CHANNELS } from '../shared/ptyTypes';
 import type {
   PtyCreateOptions,
@@ -13,7 +13,7 @@ import { SETTINGS_CHANNELS } from '../shared/settingsTypes';
 import type { BitigSettings, BitigSettingsPatch } from '../shared/settingsTypes';
 import { FONT_CHANNELS } from '../shared/fontTypes';
 import { SNIPPET_CHANNELS, type BitigSnippet } from '../shared/snippetTypes';
-import { HISTORY_CHANNELS, type HistoryEntry } from '../shared/historyTypes';
+import { HISTORY_CHANNELS, type HistoryChange, type HistoryEntry } from '../shared/historyTypes';
 import { COCKPIT_CHANNELS } from '../shared/cockpitTypes';
 import { COMPLETION_CHANNELS, type CompletionContext, type DirEntriesResult } from '../shared/completionTypes';
 import { GIT_CHANNELS, type GitStatus } from '../shared/gitTypes';
@@ -41,6 +41,9 @@ import {
 // nodeIntegration kapali, contextIsolation acik: renderer'a sadece bu daralmis
 // API yuzeyi contextBridge ile sunulur, dogrudan Node/Electron erisimi verilmez.
 const ptyApi = {
+  ready: (id: string): void => ipcRenderer.send(PTY_CHANNELS.ready, id),
+  acknowledge: (id: string, count: number): void => ipcRenderer.send(PTY_CHANNELS.ack, id, count),
+  filePath: (file: File): string => webUtils.getPathForFile(file),
   create: (options: PtyCreateOptions): Promise<PtyCreateResult> =>
     ipcRenderer.invoke(PTY_CHANNELS.create, options),
 
@@ -119,6 +122,7 @@ const themeApi = {
 };
 
 const settingsApi = {
+  refreshProfiles: (): Promise<void> => ipcRenderer.invoke(SETTINGS_CHANNELS.refreshProfiles),
   get: (): Promise<BitigSettings> => ipcRenderer.invoke(SETTINGS_CHANNELS.get),
 
   set: (patch: BitigSettingsPatch): void => {
@@ -158,9 +162,14 @@ const snippetsApi = {
 
 const historyApi = {
   list: (): Promise<HistoryEntry[]> => ipcRenderer.invoke(HISTORY_CHANNELS.list),
-  add: (payload: { command: string; cwd?: string; durationMs?: number; exitCode?: number }): Promise<HistoryEntry[]> =>
+  add: (payload: { command: string; cwd?: string; durationMs?: number; exitCode?: number }): Promise<void> =>
     ipcRenderer.invoke(HISTORY_CHANNELS.add, payload),
-  clear: (): Promise<HistoryEntry[]> => ipcRenderer.invoke(HISTORY_CHANNELS.clear)
+  clear: (): Promise<HistoryEntry[]> => ipcRenderer.invoke(HISTORY_CHANNELS.clear),
+  onChanged: (listener: (change: HistoryChange | null) => void): (() => void) => {
+    const subscription = (_event: Electron.IpcRendererEvent, change: HistoryChange | null): void => listener(change);
+    ipcRenderer.on(HISTORY_CHANNELS.changed, subscription);
+    return () => ipcRenderer.removeListener(HISTORY_CHANNELS.changed, subscription);
+  }
 };
 
 const cockpitApi = {

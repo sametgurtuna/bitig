@@ -48,16 +48,17 @@ export class PortSniffer {
 
   processOutput(tabId: string, leafId: string, text: string): void {
     const prev = this.leafBuffers.get(leafId) ?? '';
-    const combined = (prev + text).slice(-this.BUFFER_SIZE);
+    const combined = (prev + text.slice(-this.BUFFER_SIZE)).slice(-this.BUFFER_SIZE);
     this.leafBuffers.set(leafId, combined);
 
     // PTY ciktisi her karede gelebilir. Eski prompt metnindeki ':' yuzunden
     // her parcada 512 karakteri yeniden taramamak icin once yalniz yeni cikti
     // ve olasi eslesmenin sinirdan devam ettigi kisa kuyrugu kontrol et.
     const recent = prev.slice(-32);
+    const tail = text.slice(-this.BUFFER_SIZE);
     const hasHint =
-      text.includes(':') ||
-      PORT_HINT_REGEX.test(text) ||
+      tail.includes(':') ||
+      PORT_HINT_REGEX.test(tail) ||
       PORT_HINT_REGEX.test(recent) ||
       recent.includes(':');
     if (!hasHint) {

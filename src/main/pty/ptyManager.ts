@@ -4,7 +4,22 @@ import * as pty from 'node-pty';
 import type { IPty } from 'node-pty';
 import { applyShellIntegration } from './shellIntegration';
 
+// Measured in UTF-16 code units on both sides of IPC. Include queued IPC and
+// unparsed xterm writes so a slow or minimized renderer cannot grow unbounded.
+const HIGH_WATER = 256 * 1024;
+const LOW_WATER = 64 * 1024;
+const BATCH_SIZE = 32 * 1024;
+
 interface PtySession {
+  id: string;
+  ready: boolean;
+  paused: boolean;
+  outstanding: number;
+  pending: string;
+  timer?: NodeJS.Timeout;
+  exitCode?: number;
+  onData: (id: string, data: string) => void;
+  onExit: (id: string, exitCode: number) => void;
   process: IPty;
   /** Bu oturumu acan pencerenin webContents.id'si; pencere kapaninca
    *  yalnizca o pencereye ait PTY'ler oldurulur (coklu pencere destegi). */
@@ -30,7 +45,11 @@ export interface PtyCreateArgs {
 export class PtyManager {
   private readonly sessions = new Map<string, PtySession>();
 
-  create(options: PtyCreateArgs): string {
+  create(
+    options: PtyCreateArgs,
+    onData: PtySession['onData'],
+    onExit: PtySession['onExit']
+  ): string {
     const id = randomUUID();
     const shell = options.command && options.command.trim() !== '' ? options.command : this.resolveShell();
     const spawnArgs = Array.isArray(options.args) ? options.args : [];
@@ -50,37 +69,85 @@ export class PtyManager {
       env: integrated.env
     });
 
-    this.sessions.set(id, { process: shellProcess, ownerId: options.ownerId });
+    const session: PtySession = {
+      id, process: shellProcess, ownerId: options.ownerId, onData, onExit,
+      ready: false, paused: false, outstanding: 0, pending: ''
+    };
+    this.sessions.set(id, session);
+    shellProcess.onData((data) => {
+      if (!this.sessions.has(id)) return;
+      session.pending += data;
+      session.outstanding += data.length;
+      if (!session.paused && session.outstanding >= HIGH_WATER) {
+        session.paused = true;
+        shellProcess.pause();
+      }
+      if (!session.ready) return;
+      if (session.pending.length >= BATCH_SIZE) this.flush(session);
+      else session.timer ??= setTimeout(() => this.flush(session), 3);
+    });
+    shellProcess.onExit(({ exitCode }) => {
+      if (!this.sessions.has(id)) return;
+      session.exitCode = exitCode;
+      this.flush(session);
+    });
     return id;
   }
 
-  onData(id: string, listener: (data: string) => void): void {
-    this.sessions.get(id)?.process.onData(listener);
+  private flush(session: PtySession): void {
+    if (!session.ready) return;
+    if (session.timer) clearTimeout(session.timer);
+    session.timer = undefined;
+    if (session.pending) {
+      session.onData(session.id, session.pending);
+      session.pending = '';
+    }
+    if (session.exitCode !== undefined) {
+      this.sessions.delete(session.id);
+      session.onExit(session.id, session.exitCode);
+    }
   }
 
-  onExit(id: string, listener: (exitCode: number) => void): void {
-    this.sessions.get(id)?.process.onExit(({ exitCode }) => listener(exitCode));
-  }
-
-  write(id: string, data: string): void {
-    this.sessions.get(id)?.process.write(data);
-  }
-
-  resize(id: string, cols: number, rows: number): void {
-    // Boyutlar 0 veya negatif olamaz; ConPTY bu durumda hata firlatir.
-    if (cols <= 0 || rows <= 0) return;
-    this.sessions.get(id)?.process.resize(cols, rows);
-  }
-
-  dispose(id: string): void {
+  // Restoring a split layout may take several IPC round trips. Hold the
+  // initial prompt until the renderer has mapped this PTY to its pane.
+  ready(id: string, ownerId: number): void {
     const session = this.sessions.get(id);
-    if (session) {
-      try {
-        session.process.kill();
-      } catch {
-        // Proses zaten sonlanmissa sessizce gec
-      }
-      this.sessions.delete(id);
+    if (!session || session.ownerId !== ownerId) return;
+    session.ready = true;
+    this.flush(session);
+  }
+
+  acknowledge(id: string, count: number, ownerId: number): void {
+    const session = this.sessions.get(id);
+    if (!session || session.ownerId !== ownerId || !Number.isSafeInteger(count) || count <= 0) return;
+    session.outstanding = Math.max(0, session.outstanding - count);
+    if (session.paused && session.outstanding <= LOW_WATER) {
+      session.paused = false;
+      session.process.resume();
+    }
+  }
+
+  write(id: string, data: string, ownerId: number): void {
+    const session = this.sessions.get(id);
+    if (session?.ownerId === ownerId && session.exitCode === undefined) session.process.write(data);
+  }
+
+  resize(id: string, cols: number, rows: number, ownerId: number): void {
+    if (cols <= 0 || rows <= 0) return;
+    const session = this.sessions.get(id);
+    if (session?.ownerId === ownerId && session.exitCode === undefined) session.process.resize(cols, rows);
+  }
+
+  dispose(id: string, ownerId?: number): void {
+    const session = this.sessions.get(id);
+    if (!session || (ownerId !== undefined && session.ownerId !== ownerId)) return;
+    this.sessions.delete(id);
+    if (session.timer) clearTimeout(session.timer);
+    try {
+      if (session.paused) session.process.resume();
+      session.process.kill();
+    } catch {
+      // The process may have already exited.
     }
   }
 

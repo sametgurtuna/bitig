@@ -80,34 +80,16 @@ export const ACTION_DEFINITIONS: ActionDefinition[] = [
     defaultKeys: 'Ctrl+Shift+Tab',
     description: 'Switches to the previous tab'
   },
-  {
-    id: 'profile.open1',
-    name: 'Open Profile 1',
-    category: 'Tabs',
-    defaultKeys: 'Ctrl+Shift+1',
-    description: 'Opens a new tab with the 1st shell profile'
-  },
-  {
-    id: 'profile.open2',
-    name: 'Open Profile 2',
-    category: 'Tabs',
-    defaultKeys: 'Ctrl+Shift+2',
-    description: 'Opens a new tab with the 2nd shell profile'
-  },
-  {
-    id: 'profile.open3',
-    name: 'Open Profile 3',
-    category: 'Tabs',
-    defaultKeys: 'Ctrl+Shift+3',
-    description: 'Opens a new tab with the 3rd shell profile'
-  },
-  {
-    id: 'profile.open4',
-    name: 'Open Profile 4',
-    category: 'Tabs',
-    defaultKeys: 'Ctrl+Shift+4',
-    description: 'Opens a new tab with the 4th shell profile'
-  },
+  ...Array.from({ length: 9 }, (_, index): ActionDefinition => {
+    const number = index + 1;
+    return {
+      id: `profile.open${number}` as ActionId,
+      name: `Open Profile ${number}`,
+      category: 'Tabs',
+      defaultKeys: `Ctrl+Shift+${number}`,
+      description: `Opens a new tab with shell profile ${number}`
+    };
+  }),
 
   // Panes
   {
@@ -249,6 +231,7 @@ export interface KeyComboInput {
   shiftKey?: boolean;
   metaKey?: boolean;
   key: string;
+  code?: string;
 }
 
 /**
@@ -264,6 +247,9 @@ export function normalizeKeyCombo(event: KeyComboInput): string | null {
   if (event.metaKey) parts.push('Meta');
 
   let key = event.key;
+  // Shift+1 reports "!" on many layouts. Profile shortcuts use the number row.
+  if (event.shiftKey && event.code && /^Digit[0-9]$/.test(event.code)) key = event.code.slice(-1);
+  if (key === 'İ' || key === 'ı') key = 'I';
 
   // Sadece degistirici tus basildiysa henuz tam kombinasyon degildir
   if (['Control', 'Alt', 'Shift', 'Meta'].includes(key)) {

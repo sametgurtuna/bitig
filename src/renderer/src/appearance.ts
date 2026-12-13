@@ -22,6 +22,7 @@ export class AppearanceController {
   private themes: BitigTheme[] = BUILTIN_THEMES;
   private settings: BitigSettings | null = null;
   private tabStore: TabStore | null = null;
+  private lastTerminalTheme?: BitigTheme;
   private readonly bgImageEl = document.getElementById('bg-image') as HTMLDivElement | null;
   // Data URL'i sadece dosya yolu gercekten degistiginde yeniden okuyup
   // kucultuyoruz; sadece opaklik/fit degisen bir settings:changed'de
@@ -33,16 +34,12 @@ export class AppearanceController {
   // yerine buradan yayiyoruz.
   private readonly changeListeners = new Set<() => void>();
 
-  async init(tabStore: TabStore): Promise<void> {
+  init(tabStore: TabStore, settings: BitigSettings, themes: BitigTheme[]): void {
     this.tabStore = tabStore;
-
-    const [themes, settings] = await Promise.all([
-      window.bitig.theme.list(),
-      window.bitig.settings.get()
-    ]);
     this.themes = themes;
     this.settings = settings;
-    await this.applyAll();
+    // Background image I/O should never block opening the shell.
+    void this.applyAll();
 
     window.bitig.theme.onListChanged(() => {
       void this.refreshThemeList();
@@ -122,13 +119,16 @@ export class AppearanceController {
     // Kaydirma cubugu: tema metin renginden turetilmis ince, yari saydam kaydirici
     // (xterm'in varsayilan gri kaydiricisi koyu/acik temalarda sirittiyordu).
     const sliderBase = theme.ui.text ?? theme.terminal.foreground ?? '#888888';
-    this.tabStore?.applyTerminalTheme({
-      ...theme.terminal,
-      background: 'rgba(0, 0, 0, 0)',
-      scrollbarSliderBackground: withAlpha(sliderBase, 0.16),
-      scrollbarSliderHoverBackground: withAlpha(sliderBase, 0.3),
-      scrollbarSliderActiveBackground: withAlpha(sliderBase, 0.42)
-    });
+    if (theme !== this.lastTerminalTheme) {
+      this.lastTerminalTheme = theme;
+      this.tabStore?.applyTerminalTheme({
+        ...theme.terminal,
+        background: 'rgba(0, 0, 0, 0)',
+        scrollbarSliderBackground: withAlpha(sliderBase, 0.16),
+        scrollbarSliderHoverBackground: withAlpha(sliderBase, 0.3),
+        scrollbarSliderActiveBackground: withAlpha(sliderBase, 0.42)
+      });
+    }
 
     const root = document.documentElement.style;
     root.setProperty('--bitig-bg', withAlpha(theme.ui.background, opacity));

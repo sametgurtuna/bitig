@@ -174,7 +174,7 @@ void app.whenReady().then(async () => {
   themeStore.load();
   snippetStore.load();
   historyStore.load();
-  workspaceStore.load();
+  workspaceStore.load(settingsStore.get().defaultProfileId);
 
   // Pencereye bagli olmayan handler'lar; ipcMain.handle ayni kanal icin
   // ikinci kez cagrilinca hata verdigi icin pencere olusturmanin degil

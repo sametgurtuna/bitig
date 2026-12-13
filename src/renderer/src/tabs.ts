@@ -11,7 +11,6 @@ import {
   splitLeaf,
   serializePaneTree,
   deserializePaneTree,
-  type CreatePaneLeafOptions,
   type PaneLeaf,
   type PaneNode,
   type SplitDirection,
@@ -96,9 +95,6 @@ export class TabStore {
   /** Broadcast Input modu aktif mi? Alt+Shift+I ile togglenir. */
   private isBroadcast = false;
   private readonly broadcastBanner: HTMLDivElement;
-  /** PTY cikti akisini requestAnimationFrame ile birlestiren batching kuyrugu */
-  private readonly pendingPtyData = new Map<string, string[]>();
-  private ptyFlushRafId: number | null = null;
 
   constructor(
     private readonly rootEl: HTMLElement,
@@ -110,7 +106,8 @@ export class TabStore {
     private readonly confirmModal?: ConfirmModal,
     private readonly statusBar?: StatusBar,
     private readonly sessionManager?: SessionManager,
-    private readonly onOpenBilge?: () => void
+    private readonly onOpenBilge?: () => void,
+    private readonly onActivateTab?: () => void
   ) {
     this.searchBar = new SearchBar(this.rootEl, () => this.getActiveTabSearchAddons());
     this.telemetry = telemetry || new ExecutionTelemetry();
@@ -128,23 +125,22 @@ export class TabStore {
     this.broadcastBanner.append(bannerDot, bannerText);
     document.body.appendChild(this.broadcastBanner);
 
-    window.bitig.pty.onData((event) => {
-      let queue = this.pendingPtyData.get(event.id);
-      if (!queue) {
-        queue = [];
-        this.pendingPtyData.set(event.id, queue);
+    window.bitig.pty.onData(({ id, data }) => {
+      const entry = this.leavesByPtyId.get(id);
+      if (!entry) return;
+      const count = data.length;
+      entry.leaf.terminal.write(data, () => window.bitig.pty.acknowledge(id, count));
+      if (entry.tab.id !== this.activeId && this.telemetry.isRunning(id)) {
+        entry.tab.tabEl.classList.add('has-unread');
       }
-      queue.push(event.data);
-
-      if (this.ptyFlushRafId === null) {
-        this.ptyFlushRafId = requestAnimationFrame(() => this.flushPendingPtyData());
-      }
+      this.telemetry.handleTerminalOutput(id, data);
+      this.portSniffer.processOutput(entry.tab.id, id, data);
+      if (!this.oscCwdLeaves.has(id)) this.cwdTracker.processOutput(id, data);
     });
 
     this.cwdTracker.onCwdChanged((leafId, cwd) => this.handleCwdChange(leafId, cwd, false));
 
     window.bitig.pty.onExit((event) => {
-      this.flushPendingPtyData();
       const entry = this.leavesByPtyId.get(event.id);
       entry?.leaf.terminal.write(
         `\r\n\x1b[2m[${t('tab.processExited', { code: event.exitCode })}]\x1b[0m\r\n`
@@ -180,25 +176,23 @@ export class TabStore {
     this.registerKeybindings();
   }
 
-  private flushPendingPtyData(): void {
-    this.ptyFlushRafId = null;
-    for (const [leafId, chunks] of this.pendingPtyData.entries()) {
-      if (chunks.length === 0) continue;
-      const combined = chunks.length === 1 ? chunks[0] : chunks.join('');
-      const entry = this.leavesByPtyId.get(leafId);
-      if (entry) {
-        entry.leaf.terminal.write(combined);
-        if (entry.tab.id !== this.activeId && this.telemetry.isRunning(leafId)) {
-          entry.tab.tabEl.classList.add('has-unread');
-        }
-        this.telemetry.handleTerminalOutput(leafId, combined);
-        this.portSniffer.processOutput(entry.tab.id, entry.leaf.id, combined);
-        if (!this.oscCwdLeaves.has(entry.leaf.id)) {
-          this.cwdTracker.processOutput(entry.leaf.id, combined);
-        }
-      }
+  private registerLeaf(tab: Tab, leaf: PaneLeaf): void {
+    this.leavesByPtyId.set(leaf.id, { tab, leaf });
+    this.configureLeaf(leaf);
+    leaf.terminal.onTitleChange((title) => this.handleTerminalTitle(tab, leaf.id, title));
+    window.bitig.pty.ready(leaf.id);
+  }
+
+  private configureLeaf(leaf: PaneLeaf): void {
+    if (!this.settings) return;
+    leaf.applySettings(this.settings.terminal);
+    if (this.settings.terminal.inlineSuggestions === false) {
+      leaf.suggestions?.dispose();
+      leaf.suggestions = undefined;
+    } else if (!leaf.suggestions) {
+      leaf.suggestions = new InlineSuggestions({ getCwd: () => leaf.cwd });
+      leaf.suggestions.attach(leaf);
     }
-    this.pendingPtyData.clear();
   }
 
   private registerKeybindings(): void {
@@ -237,6 +231,7 @@ export class TabStore {
 
   setSettings(settings: BitigSettings): void {
     this.settings = settings;
+    for (const { leaf } of this.leavesByPtyId.values()) this.configureLeaf(leaf);
     if (settings.keybindings) {
       this.keybindings.setBindings(settings.keybindings);
     }
@@ -267,32 +262,31 @@ export class TabStore {
     return collectLeaves(tab.root).map((l) => l.searchAddon);
   }
 
-  async createTab(profileId?: string, cwd?: string, customTitle?: string): Promise<void> {
-    const profile = this.getProfileById(profileId);
-    let ptyId = '';
-    const options: CreatePaneLeafOptions = {
-      command: profile?.command,
-      args: profile?.args,
-      cwd: cwd || profile?.startingDirectory,
-      copyOnSelect: this.settings?.terminal.copyOnSelect,
-      pasteOnRightClick: this.settings?.terminal.pasteOnRightClick,
-      scrollback: this.settings?.terminal.scrollback,
-      webglRenderer: this.settings?.terminal.webglRenderer,
-      onInput: (data) => this.telemetry.handleTerminalInput(ptyId, data),
-      onWrite: (leafId, data) => this.handleLeafWrite(leafId, data),
-      onContextMenu: (event, leaf) => this.handlePaneContextMenu(event, leaf),
-      onCwdChange: (leafId, newCwd) => this.handleCwdChange(leafId, newCwd, true),
-      onCommandFinished: (leafId, code) => this.telemetry.handleShellCommandFinished(leafId, code),
-      inlineSuggestions: this.createSuggestions(() => ptyId)
-    };
-
-    const leaf = await createPaneLeaf(
+  private createLeaf(
+    profile: ShellProfile | undefined, cwd?: string, command?: string, args?: string[]
+  ): Promise<PaneLeaf> {
+    return createPaneLeaf(
       (event) => this.keybindings.isReserved(event),
       this.currentTerminalTheme,
       this.currentFont,
-      options
+      {
+        profileId: profile?.id,
+        command: command || profile?.command,
+        args: args || (command ? [] : profile?.args),
+        cwd: cwd || profile?.startingDirectory,
+        settings: this.settings?.terminal,
+        onInput: (id, data) => this.telemetry.handleTerminalInput(id, data),
+        onWrite: (id, data) => this.handleLeafWrite(id, data),
+        onContextMenu: (event, leaf) => this.handlePaneContextMenu(event, leaf),
+        onCwdChange: (id, newCwd) => this.handleCwdChange(id, newCwd, true),
+        onCommandFinished: (id, code) => this.telemetry.handleShellCommandFinished(id, code)
+      }
     );
-    ptyId = leaf.id;
+  }
+
+  async createTab(profileId?: string, cwd?: string, customTitle?: string): Promise<void> {
+    const profile = this.getProfileById(profileId);
+    const leaf = await this.createLeaf(profile, cwd);
 
     const containerEl = document.createElement('div');
     containerEl.className = 'tab-pane hidden';
@@ -312,18 +306,12 @@ export class TabStore {
       isCustomTitle: Boolean(customTitle)
     };
 
-    // Terminal baslik degisimlerini sekme basligina yansit (eger ozel ad verilmediyse)
-    leaf.terminal.onTitleChange((newTitle) => {
-      this.handleTerminalTitle(tab, leaf.id, newTitle);
-    });
-
-    this.leavesByPtyId.set(leaf.id, { tab, leaf });
+    this.registerLeaf(tab, leaf);
     this.tabs.push(tab);
     this.tabsById.set(tab.id, tab);
 
     this.renderTabPanes(tab);
     this.setActiveTab(tab.id);
-    this.syncSession();
   }
 
   async createTabFromSaved(savedTab: SavedTabSession): Promise<void> {
@@ -338,33 +326,14 @@ export class TabStore {
 
     const rootNode = await deserializePaneTree(savedTab.root, async (savedLeaf) => {
       const leafProfile = this.getProfileById(savedLeaf.profileId || savedTab.profileId);
-      let ptyId = '';
-      const options: CreatePaneLeafOptions = {
-        command: savedLeaf.command || leafProfile?.command,
-        args: savedLeaf.args || leafProfile?.args,
-        cwd: savedLeaf.cwd || leafProfile?.startingDirectory,
-        copyOnSelect: this.settings?.terminal.copyOnSelect,
-        pasteOnRightClick: this.settings?.terminal.pasteOnRightClick,
-        scrollback: this.settings?.terminal.scrollback,
-        webglRenderer: this.settings?.terminal.webglRenderer,
-        onInput: (data) => this.telemetry.handleTerminalInput(ptyId, data),
-        onWrite: (leafId, data) => this.handleLeafWrite(leafId, data),
-        onContextMenu: (event, leaf) => this.handlePaneContextMenu(event, leaf),
-        onCwdChange: (leafId, newCwd) => this.handleCwdChange(leafId, newCwd, true),
-        onCommandFinished: (leafId, code) => this.telemetry.handleShellCommandFinished(leafId, code),
-        inlineSuggestions: this.createSuggestions(() => ptyId)
-      };
-
-      const leaf = await createPaneLeaf(
-        (event) => this.keybindings.isReserved(event),
-        this.currentTerminalTheme,
-        this.currentFont,
-        options
-      );
-      ptyId = leaf.id;
+      const leaf = await this.createLeaf(leafProfile, savedLeaf.cwd, savedLeaf.command, savedLeaf.args);
       if (savedLeaf.title) leaf.title = savedLeaf.title;
       createdLeaves.push(leaf);
       return leaf;
+    }).catch((error) => {
+      for (const leaf of createdLeaves) disposePaneLeaf(leaf);
+      containerEl.remove();
+      throw error;
     });
 
     const activeLeafId = createdLeaves[0]?.id || '';
@@ -380,18 +349,12 @@ export class TabStore {
       isCustomTitle: savedTab.isCustomTitle
     };
 
-    for (const leaf of createdLeaves) {
-      leaf.terminal.onTitleChange((newTitle) => {
-        this.handleTerminalTitle(tab, leaf.id, newTitle);
-      });
-      this.leavesByPtyId.set(leaf.id, { tab, leaf });
-    }
+    for (const leaf of createdLeaves) this.registerLeaf(tab, leaf);
 
     this.tabs.push(tab);
     this.tabsById.set(tab.id, tab);
     this.renderTabPanes(tab);
     this.setActiveTab(tab.id);
-    this.syncSession();
   }
 
   async applyWorkspace(workspace: BitigWorkspace): Promise<void> {
@@ -486,8 +449,8 @@ export class TabStore {
     this.tabsById.delete(id);
 
     for (const leaf of collectLeaves(tab.root)) {
-      this.pendingPtyData.delete(leaf.id);
       this.leavesByPtyId.delete(leaf.id);
+      this.portSniffer.clearLeaf(leaf.id);
       this.cwdTracker.clearLeaf(leaf.id);
       this.oscCwdLeaves.delete(leaf.id);
       this.telemetry.clearPane(leaf.id);
@@ -514,14 +477,19 @@ export class TabStore {
     this.syncSession();
   }
 
+  focusActivePane(): void {
+    const tab = this.getActiveTab();
+    if (tab) this.focusTerminal(tab, tab.activeLeafId);
+  }
+
   setActiveTab(id: string): void {
-    if (id === this.activeId) return;
+    const next = this.tabsById.get(id);
+    if (!next) return;
+    this.onActivateTab?.();
+    if (id === this.activeId) return this.focusActivePane();
 
     const previous = this.activeId ? this.tabsById.get(this.activeId) : undefined;
     previous?.containerEl.classList.add('hidden');
-
-    const next = this.tabsById.get(id);
-    if (!next) return;
 
     next.containerEl.classList.remove('hidden');
     this.activeId = id;
@@ -531,7 +499,6 @@ export class TabStore {
 
     for (const leaf of collectLeaves(next.root)) {
       leaf.fitAddon.fit();
-      window.bitig.pty.resize(leaf.id, leaf.terminal.cols, leaf.terminal.rows);
     }
     this.refreshTitleFromActiveLeaf(next);
     this.focusTerminal(next, next.activeLeafId);
@@ -550,41 +517,20 @@ export class TabStore {
     }
 
     const activeLeaf = findLeaf(tab.root, tab.activeLeafId);
-    const profile = this.getProfileById(profileId || tab.profileId);
-    let ptyId = '';
-    const options: CreatePaneLeafOptions = {
-      command: profile?.command,
-      args: profile?.args,
-      cwd: activeLeaf?.cwd || profile?.startingDirectory,
-      copyOnSelect: this.settings?.terminal.copyOnSelect,
-      pasteOnRightClick: this.settings?.terminal.pasteOnRightClick,
-      scrollback: this.settings?.terminal.scrollback,
-      webglRenderer: this.settings?.terminal.webglRenderer,
-      onInput: (data) => this.telemetry.handleTerminalInput(ptyId, data),
-      onWrite: (leafId, data) => this.handleLeafWrite(leafId, data),
-      onContextMenu: (event, leaf) => this.handlePaneContextMenu(event, leaf),
-      onCwdChange: (leafId, newCwd) => this.handleCwdChange(leafId, newCwd, true),
-      onCommandFinished: (leafId, code) => this.telemetry.handleShellCommandFinished(leafId, code),
-      inlineSuggestions: this.createSuggestions(() => ptyId)
-    };
-
-    const newLeaf = await createPaneLeaf(
-      (event) => this.keybindings.isReserved(event),
-      this.currentTerminalTheme,
-      this.currentFont,
-      options
-    );
-    ptyId = newLeaf.id;
-
-    newLeaf.terminal.onTitleChange((newTitle) => {
-      this.handleTerminalTitle(tab, newLeaf.id, newTitle);
-    });
-
-    this.leavesByPtyId.set(newLeaf.id, { tab, leaf: newLeaf });
+    this.onActivateTab?.();
+    const profile = this.getProfileById(profileId || activeLeaf?.profileId || tab.profileId);
+    const newLeaf = await this.createLeaf(profile, activeLeaf?.cwd);
+    if (!this.tabsById.has(tab.id)) {
+      disposePaneLeaf(newLeaf);
+      return;
+    }
+    this.registerLeaf(tab, newLeaf);
 
     tab.root = splitLeaf(tab.root, tab.activeLeafId, direction, newLeaf);
     tab.activeLeafId = newLeaf.id;
     this.renderTabPanes(tab);
+    this.syncSession();
+    if (tab.id !== this.activeId) return;
     this.focusTerminal(tab, newLeaf.id);
     this.syncStatusBar();
   }
@@ -608,7 +554,6 @@ export class TabStore {
     const activeLeaf = findLeaf(tab.root, tab.activeLeafId);
     if (activeLeaf) {
       activeLeaf.fitAddon.fit();
-      window.bitig.pty.resize(activeLeaf.id, activeLeaf.terminal.cols, activeLeaf.terminal.rows);
       this.focusTerminal(tab, activeLeaf.id);
     }
     this.updateTabElementZoom(tab);
@@ -717,6 +662,7 @@ export class TabStore {
   }
 
   applyTerminalFont(font: TerminalFontOptions): void {
+    if (font.fontSize === this.currentFont.fontSize && font.fontFamily === this.currentFont.fontFamily) return;
     this.currentFont = font;
     for (const tab of this.tabs) {
       for (const leaf of collectLeaves(tab.root)) {
@@ -724,17 +670,11 @@ export class TabStore {
         leaf.terminal.options.fontSize = font.fontSize;
         if (leaf.container.clientWidth === 0 || leaf.container.clientHeight === 0) continue;
         leaf.fitAddon.fit();
-        window.bitig.pty.resize(leaf.id, leaf.terminal.cols, leaf.terminal.rows);
       }
     }
   }
 
   disposeAll(): void {
-    if (this.ptyFlushRafId !== null) {
-      cancelAnimationFrame(this.ptyFlushRafId);
-      this.ptyFlushRafId = null;
-    }
-    this.pendingPtyData.clear();
     for (const tab of this.tabs) {
       for (const leaf of collectLeaves(tab.root)) {
         window.bitig.pty.dispose(leaf.id);
@@ -892,14 +832,15 @@ export class TabStore {
     input.focus();
     input.select();
 
+    input.addEventListener('click', (e) => e.stopPropagation());
     const finishRename = (): void => {
-      const newTitle = input.value.trim() || currentTitle;
-      tab.title = newTitle;
-      tab.isCustomTitle = true;
-      const newTitleEl = document.createElement('span');
-      newTitleEl.className = 'tab-title';
-      newTitleEl.textContent = newTitle;
-      input.replaceWith(newTitleEl);
+      const newTitle = input.value.trim();
+      if (newTitle && newTitle !== currentTitle) {
+        tab.title = newTitle;
+        tab.isCustomTitle = true;
+      }
+      titleEl.textContent = tab.title;
+      input.replaceWith(titleEl);
       this.syncStatusBar();
       this.syncSession();
     };
@@ -908,24 +849,15 @@ export class TabStore {
       if (e.key === 'Enter') {
         e.preventDefault();
         input.blur();
+        this.focusActivePane();
       } else if (e.key === 'Escape') {
-        input.value = currentTitle;
+        input.value = '';
         input.blur();
+        this.focusActivePane();
       }
     });
 
     input.addEventListener('blur', finishRename, { once: true });
-  }
-
-  /** Her pane icin bir ghost-text oneri katmani uretir (ayarla kapatilabilir). */
-  private createSuggestions(getPtyId: () => string): InlineSuggestions | undefined {
-    if (this.settings?.terminal.inlineSuggestions === false) return undefined;
-    return new InlineSuggestions({
-      getCwd: () => {
-        const entry = this.leavesByPtyId.get(getPtyId());
-        return entry?.leaf.cwd;
-      }
-    });
   }
 
   /**
@@ -1035,18 +967,16 @@ export class TabStore {
     if (!leaf) return;
 
     const newRoot = closeLeafFromTree(tab.root, leafId);
-    this.pendingPtyData.delete(leafId);
+    if (newRoot === null) {
+      this.closeTab(tab.id);
+      return;
+    }
     this.leavesByPtyId.delete(leafId);
     this.portSniffer.clearLeaf(leafId);
     this.cwdTracker.clearLeaf(leafId);
     this.oscCwdLeaves.delete(leafId);
     this.telemetry.clearPane(leafId);
     disposePaneLeaf(leaf);
-
-    if (newRoot === null) {
-      this.closeTab(tab.id);
-      return;
-    }
 
     tab.root = newRoot;
     if (collectLeaves(newRoot).length < 2) {
@@ -1058,12 +988,15 @@ export class TabStore {
     this.renderTabPanes(tab);
     this.focusTerminal(tab, tab.activeLeafId);
     this.syncStatusBar();
+    this.syncSession();
   }
 
   private focusLeaf(tab: Tab, leafId: string): void {
     if (tab.activeLeafId !== leafId) {
+      findLeaf(tab.root, tab.activeLeafId)?.container.classList.remove('pane-leaf-active');
       tab.activeLeafId = leafId;
-      this.renderTabPanes(tab);
+      if (tab.isZoomed) this.renderTabPanes(tab);
+      else findLeaf(tab.root, leafId)?.container.classList.add('pane-leaf-active');
       this.refreshTitleFromActiveLeaf(tab);
     }
     this.focusTerminal(tab, leafId);
@@ -1164,8 +1097,9 @@ export class TabStore {
   }
 
   private renderTabBar(): void {
-    for (const tab of this.tabs) {
-      this.tabbarListEl.appendChild(tab.tabEl);
+    for (const [index, tab] of this.tabs.entries()) {
+      const current = this.tabbarListEl.children.item(index);
+      if (current !== tab.tabEl) this.tabbarListEl.insertBefore(tab.tabEl, current);
       tab.tabEl.classList.toggle('active', tab.id === this.activeId);
     }
   }
@@ -1175,12 +1109,11 @@ export class TabStore {
     const tab = this.getActiveTab();
     if (!tab) return;
 
-    const profile = this.getProfileById(tab.profileId);
-    this.statusBar.updateProfile(profile?.name || tab.title, profile?.color);
-
     const leaves = collectLeaves(tab.root);
     const activeIndex = leaves.findIndex((l) => l.id === tab.activeLeafId);
     const activeLeaf = leaves[activeIndex];
+    const profile = this.getProfileById(activeLeaf?.profileId || tab.profileId);
+    this.statusBar.updateProfile(profile?.name || tab.title, profile?.color);
     this.statusBar.updateCwd(activeLeaf?.cwd);
     this.statusBar.updateLastCommand(activeLeaf?.lastCommand);
     this.statusBar.updatePanes(Math.max(0, activeIndex), leaves.length, tab.isZoomed);

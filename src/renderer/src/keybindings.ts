@@ -12,9 +12,11 @@ import {
  */
 export class KeybindingManager {
   private bindings: Record<string, string> = { ...DEFAULT_KEYBINDINGS };
+  private readonly actionsByKey = new Map<string, ActionId>();
   private readonly handlers = new Map<ActionId, () => void | Promise<void>>();
 
   constructor() {
+    this.setBindings();
     window.addEventListener('keydown', (event) => this.handleKeydown(event));
     // Tab ile DOM odak gezintisi bir terminal uygulamasinda istenmez: odak
     // sessizce title bar / durum cubugu butonlarina kayiyor ve sonraki Enter
@@ -36,6 +38,12 @@ export class KeybindingManager {
 
   setBindings(customBindings?: Record<string, string>): void {
     this.bindings = { ...DEFAULT_KEYBINDINGS, ...(customBindings || {}) };
+    this.actionsByKey.clear();
+    for (const [id, key] of Object.entries(this.bindings)) {
+      if (!key) continue;
+      const combo = key.toLowerCase();
+      if (!this.actionsByKey.has(combo)) this.actionsByKey.set(combo, id as ActionId);
+    }
   }
 
   getBindings(): Record<string, string> {
@@ -79,36 +87,20 @@ export class KeybindingManager {
    * ve terminalin bu tusu duz metin olarak yutmasini onler.
    */
   isReserved(event: KeyboardEvent): boolean {
-    if (event.type !== 'keydown') return false;
-    const combo = normalizeKeyCombo(event);
-    if (!combo) return false;
+    return event.type === 'keydown' && this.resolve(event) !== undefined;
+  }
 
-    const normalizedCombo = combo.toLowerCase();
-    for (const key of Object.values(this.bindings)) {
-      if (key.toLowerCase() === normalizedCombo) {
-        return true;
-      }
-    }
-    return false;
+  private resolve(event: KeyboardEvent): (() => void | Promise<void>) | undefined {
+    const combo = normalizeKeyCombo(event);
+    const id = combo && this.actionsByKey.get(combo.toLowerCase());
+    return id ? this.handlers.get(id) : undefined;
   }
 
   private handleKeydown(event: KeyboardEvent): void {
-    const combo = normalizeKeyCombo(event);
-    if (!combo) return;
-
-    const normalizedCombo = combo.toLowerCase();
-
-    // Hangi actionId bu kombinasyona atanmis bul
-    for (const [actionId, keyCombo] of Object.entries(this.bindings)) {
-      if (keyCombo.toLowerCase() === normalizedCombo) {
-        const handler = this.handlers.get(actionId as ActionId);
-        if (handler) {
-          event.preventDefault();
-          void handler();
-          return;
-        }
-      }
-    }
+    const handler = this.resolve(event);
+    if (!handler) return;
+    event.preventDefault();
+    void handler();
   }
 }
 

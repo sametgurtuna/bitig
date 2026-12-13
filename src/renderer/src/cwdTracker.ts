@@ -29,12 +29,13 @@ export class CwdTracker {
 
   processOutput(leafId: string, text: string): void {
     const prev = this.leafBuffers.get(leafId) ?? '';
-    const combined = (prev + text).slice(-BUFFER_SIZE);
+    const tail = text.slice(-BUFFER_SIZE);
+    const combined = (prev + tail).slice(-BUFFER_SIZE);
     this.leafBuffers.set(leafId, combined);
 
     // Yedek prompt tespiti yalnizca istem sonlandiginda sonuc uretebilir.
     // Normal komut ciktilarinda ANSI temizleme ve uc regex taramasini atla.
-    if (!/[>$#]/.test(text) && !/[>$#]\s*$/.test(prev.slice(-32))) return;
+    if (!/[>$#]/.test(tail) && !/[>$#]\s*$/.test(prev.slice(-32))) return;
 
     const cleaned = this.stripAnsi(combined);
     for (const pattern of PROMPT_PATTERNS) {

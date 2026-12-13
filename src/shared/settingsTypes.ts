@@ -8,6 +8,7 @@ export const SETTINGS_CHANNELS = {
   set: 'settings:set',
   changed: 'settings:changed',
   reset: 'settings:reset',
+  refreshProfiles: 'settings:refresh-profiles',
   readBackgroundImage: 'settings:read-background-image',
   pickBackgroundImage: 'settings:pick-background-image'
 } as const;

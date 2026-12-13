@@ -4,6 +4,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import { WebLinksAddon } from '@xterm/addon-web-links';
 import { SearchAddon } from '@xterm/addon-search';
 import type { WebglAddon } from '@xterm/addon-webgl';
+import type { TerminalSettings } from '../../shared/settingsTypes';
 import type { SavedPaneNode, SavedPaneLeaf } from '../../shared/workspaceTypes';
 import { registerSmartLinks } from './smartLinks';
 
@@ -15,11 +16,10 @@ export interface PaneLeaf {
   terminal: Terminal;
   fitAddon: FitAddon;
   searchAddon: SearchAddon;
-  webglAddon?: WebglAddon;
-  webglTimer?: number;
-  webglDisposed?: boolean;
+  profileId?: string;
+  applySettings: (settings: TerminalSettings) => void;
+  disposeRenderer: () => void;
   container: HTMLDivElement;
-  resizeObserver: ResizeObserver;
   cwd?: string;
   title?: string;
   /** Bu pane'e bagli ghost-text oneri katmani (varsa). */
@@ -44,26 +44,19 @@ export interface TerminalFontOptions {
 }
 
 export interface CreatePaneLeafOptions {
+  profileId?: string;
   command?: string;
   args?: string[];
   cwd?: string;
-  onInput?: (data: string) => void;
+  onInput?: (id: string, data: string) => void;
   onWrite?: (leafId: string, data: string) => void;
   onContextMenu?: (event: MouseEvent, leaf: PaneLeaf) => void;
   /** Kabuk calisma dizinini degistirdiginde (OSC 7 / OSC 9;9) tetiklenir. */
   onCwdChange?: (leafId: string, cwd: string) => void;
   /** Kabuk entegrasyonu OSC 133;D ile onceki komutun bittigini ve cikis kodunu bildirdiginde. */
   onCommandFinished?: (leafId: string, exitCode: number | undefined) => void;
-  copyOnSelect?: boolean;
-  pasteOnRightClick?: boolean;
-  scrollback?: number;
-  /** WebGL GPU donanim hizlandirmali render etkin mi? (default: true). */
-  webglRenderer?: boolean;
-  /** Ghost-text oneri katmani; Tab/Ok tuslarini kabul icin yakalayabilir. */
-  inlineSuggestions?: InlineSuggestionHost;
+  settings?: TerminalSettings;
 }
-
-const WEBGL_VISIBILITY_RETRY_MS = 1000;
 
 /** autocomplete.ts'teki InlineSuggestions'in panes.ts'in ihtiyac duydugu yuzeyi. */
 export interface InlineSuggestionHost {
@@ -119,6 +112,7 @@ export async function createPaneLeaf(
     cwd: options?.cwd
   });
 
+  let settings = options?.settings;
   const container = document.createElement('div');
   container.className = 'pane-leaf';
 
@@ -130,7 +124,7 @@ export async function createPaneLeaf(
     lineHeight: 1.2,
     letterSpacing: 0,
     rescaleOverlappingGlyphs: true,
-    scrollback: options?.scrollback ?? 10000,
+    scrollback: settings?.scrollback ?? 10000,
     allowTransparency: true,
     // Arama eslesme dekorasyonlari (registerDecoration) "proposed" API'dir;
     // bu bayrak olmadan SearchAddon.findNext hata firlatip hicbir sey bulmuyordu.
@@ -166,10 +160,10 @@ export async function createPaneLeaf(
       const paths: string[] = [];
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
-        let filePath = (file as any).path || file.name;
-        if (filePath.includes(' ') && !filePath.startsWith('"')) {
-          filePath = `"${filePath}"`;
-        }
+        let filePath = window.bitig.pty.filePath(file) || file.name;
+        const powerShell = /(?:^|[\\/])(?:powershell|pwsh)(?:\.exe)?$/i.test(options?.command || '');
+        if (powerShell) filePath = "'" + filePath.replace(/'/g, "''") + "'";
+        else if (/[\s&|()<>^]/.test(filePath)) filePath = '"' + filePath + '"';
         paths.push(filePath);
       }
       if (paths.length > 0) {
@@ -185,15 +179,29 @@ export async function createPaneLeaf(
     // o adim atlanir ve odak terminalden kacardi.
     if (event.type === 'keydown' && event.key === 'Tab') event.preventDefault();
     if (isReservedShortcut(event)) return false;
+    if (event.type === 'keydown' && event.ctrlKey && event.shiftKey && !event.altKey && !event.metaKey) {
+      if (event.code === 'KeyC') {
+        event.preventDefault();
+        if (terminal.hasSelection()) void navigator.clipboard.writeText(terminal.getSelection());
+        return false;
+      }
+      if (event.code === 'KeyV') {
+        event.preventDefault();
+        void navigator.clipboard.readText().then((text) => {
+          if (text && container.isConnected) terminal.paste(text);
+        });
+        return false;
+      }
+    }
     // Ghost-text onerisi aktifse Tab/ArrowRight/End/Esc'i once oneri katmani
     // gorur; oneri yoksa tus dokunulmadan shell'e gider (kabugun kendi
     // tamamlamasi bozulmaz).
-    if (options?.inlineSuggestions?.handleKeyEvent(event)) return false;
+    if (leaf.suggestions?.handleKeyEvent(event)) return false;
     return true;
   });
   terminal.onData((data) => {
-    options?.inlineSuggestions?.handleInput(data);
-    options?.onInput?.(data);
+    leaf.suggestions?.handleInput(data);
+    options?.onInput?.(id, data);
     if (options?.onWrite) {
       options.onWrite(id, data);
     } else {
@@ -203,7 +211,7 @@ export async function createPaneLeaf(
 
   // Metin secildiginde otomatik kopyalama (copyOnSelect)
   terminal.onSelectionChange(() => {
-    if (options?.copyOnSelect && terminal.hasSelection()) {
+    if (settings?.copyOnSelect && terminal.hasSelection()) {
       const selectedText = terminal.getSelection();
       if (selectedText) {
         void navigator.clipboard.writeText(selectedText);
@@ -218,14 +226,27 @@ export async function createPaneLeaf(
     fitAddon,
     searchAddon,
     container,
-    resizeObserver: null as unknown as ResizeObserver,
+    profileId: options?.profileId,
+    applySettings: (next) => {
+      const previous = settings;
+      settings = next;
+      if (previous?.scrollback !== next.scrollback) terminal.options.scrollback = next.scrollback ?? 10000;
+      if (previous?.webglRenderer !== next.webglRenderer) updateRenderer();
+    },
+    disposeRenderer: () => {
+      disposed = true;
+      resizeObserver.disconnect();
+      document.removeEventListener('visibilitychange', updateRenderer);
+      window.clearTimeout(timer);
+      releaseWebgl();
+    },
     cwd: options?.cwd
   };
 
   // Sag tik menusu ya da dogrudan yapistirma (pasteOnRightClick)
   container.addEventListener('contextmenu', (event) => {
     event.preventDefault();
-    if (options?.pasteOnRightClick) {
+    if (settings?.pasteOnRightClick) {
       void navigator.clipboard.readText().then((clipText) => {
         if (clipText) {
           terminal.paste(clipText);
@@ -282,76 +303,64 @@ export async function createPaneLeaf(
     // OSC 133 parser desteklenmiyorsa sessizce gec
   }
 
-  if (options?.inlineSuggestions) {
-    leaf.suggestions = options.inlineSuggestions;
-    options.inlineSuggestions.attach(leaf);
-  }
+  // Keep xterm's DOM renderer for the first frame. Only visible terminals need
+  // a GPU context. Allow brief tab switches without recompiling the shaders.
+  let addon: WebglAddon | undefined;
+  let timer: number | undefined;
+  let disposed = false;
+  let unavailable = false;
+  let visible = false;
+  const wantsWebgl = (): boolean =>
+    !disposed && !unavailable && settings?.webglRenderer !== false && visible && !document.hidden;
+  const releaseWebgl = (): void => {
+    const active = addon;
+    addon = undefined;
+    active?.dispose();
+  };
+  const loadWebgl = async (): Promise<void> => {
+    try {
+      const { WebglAddon } = await import('@xterm/addon-webgl');
+      if (!wantsWebgl() || addon) return;
+      const instance = new WebglAddon();
+      instance.onContextLoss(() => {
+        if (instance === addon) releaseWebgl();
+      });
+      terminal.loadAddon(instance);
+      addon = instance;
+    } catch (error) {
+      unavailable = true;
+      console.warn('[Bitig] WebGL unavailable, using standard renderer:', error);
+    }
+  };
+  const updateRenderer = (): void => {
+    window.clearTimeout(timer);
+    if (wantsWebgl()) {
+      if (!addon) timer = window.setTimeout(loadWebgl, 250);
+    } else if (settings?.webglRenderer === false) {
+      releaseWebgl();
+    } else if (addon) {
+      timer = window.setTimeout(releaseWebgl, 10_000);
+    }
+  };
 
-  let resizePending = false;
-  const resizeObserver = new ResizeObserver(() => {
-    if (resizePending) return;
-    resizePending = true;
-    requestAnimationFrame(() => {
-      resizePending = false;
-      if (container.clientWidth === 0 || container.clientHeight === 0) return;
-      fitAddon.fit();
-      window.bitig.pty.resize(id, terminal.cols, terminal.rows);
-    });
+  document.addEventListener('visibilitychange', updateRenderer);
+  terminal.onResize(({ cols, rows }) => window.bitig.pty.resize(id, cols, rows));
+  const resizeObserver = new ResizeObserver(([entry]) => {
+    if (disposed) return;
+    const nextVisible = entry.contentRect.width > 0 && entry.contentRect.height > 0;
+    if (visible !== nextVisible) {
+      visible = nextVisible;
+      updateRenderer();
+    }
+    if (visible) fitAddon.fit();
   });
   resizeObserver.observe(container);
-  leaf.resizeObserver = resizeObserver;
-
-  // WebGL can take noticeable time to initialize on some GPU drivers. Let the
-  // terminal's first DOM-rendered frame appear before loading and compiling it.
-  // Hidden restored tabs wait until they become visible, avoiding work for
-  // terminals the user has not opened yet.
-  if (options?.webglRenderer !== false) {
-    const loadWebglWhenVisible = (): void => {
-      if (leaf.webglDisposed) return;
-      if (
-        document.visibilityState === 'hidden' ||
-        !leaf.container.isConnected ||
-        leaf.container.getClientRects().length === 0
-      ) {
-        leaf.webglTimer = window.setTimeout(loadWebglWhenVisible, WEBGL_VISIBILITY_RETRY_MS);
-        return;
-      }
-
-      void import('@xterm/addon-webgl')
-        .then(({ WebglAddon: WebglAddonClass }) => {
-          if (leaf.webglDisposed) return;
-          if (
-            document.visibilityState === 'hidden' ||
-            !leaf.container.isConnected ||
-            leaf.container.getClientRects().length === 0
-          ) {
-            leaf.webglTimer = window.setTimeout(loadWebglWhenVisible, WEBGL_VISIBILITY_RETRY_MS);
-            return;
-          }
-          const addon = new WebglAddonClass();
-          addon.onContextLoss(() => {
-            addon.dispose();
-            if (leaf.webglAddon === addon) leaf.webglAddon = undefined;
-          });
-          terminal.loadAddon(addon);
-          leaf.webglAddon = addon;
-        })
-        .catch((error: unknown) => {
-          console.warn('[Bitig] WebGL addon could not be initialized, using standard renderer:', error);
-        });
-    };
-    leaf.webglTimer = window.setTimeout(loadWebglWhenVisible, 250);
-  }
-
   return leaf;
 }
 
 export function disposePaneLeaf(leaf: PaneLeaf): void {
   leaf.suggestions?.dispose();
-  leaf.resizeObserver.disconnect();
-  leaf.webglDisposed = true;
-  if (leaf.webglTimer) window.clearTimeout(leaf.webglTimer);
-  leaf.webglAddon?.dispose();
+  leaf.disposeRenderer();
   window.bitig.pty.dispose(leaf.id);
   leaf.terminal.dispose();
   leaf.container.remove();
@@ -511,16 +520,6 @@ export function renderPaneTree(
   return renderPaneNodeInternal(root, activeLeafId, highlightActive, onFocusLeaf);
 }
 
-function refitLeaves(node: PaneNode): void {
-  for (const leaf of collectLeaves(node)) {
-    if (leaf.container.clientWidth === 0 || leaf.container.clientHeight === 0) continue;
-    try {
-      leaf.fitAddon.fit();
-      window.bitig.pty.resize(leaf.id, leaf.terminal.cols, leaf.terminal.rows);
-    } catch {}
-  }
-}
-
 function renderPaneNodeInternal(
   node: PaneNode,
   activeLeafId: string,
@@ -580,31 +579,17 @@ function wirePaneDivider(
     divider.classList.add('dragging');
     document.body.classList.add(isRow ? 'pane-resizing-row' : 'pane-resizing-col');
 
-    let moveRafId: number | null = null;
-
     const onMouseMove = (moveEvent: MouseEvent): void => {
       const pos = isRow ? moveEvent.clientX - rect.left : moveEvent.clientY - rect.top;
       const ratio = Math.min(1 - MIN_FRACTION, Math.max(MIN_FRACTION, pos / totalSize));
       splitNode.ratio = ratio;
       aSlot.style.flex = `${ratio} ${ratio} 0px`;
       bSlot.style.flex = `${1 - ratio} ${1 - ratio} 0px`;
-
-      if (moveRafId === null) {
-        moveRafId = requestAnimationFrame(() => {
-          moveRafId = null;
-          refitLeaves(splitNode);
-        });
-      }
     };
 
     const onMouseUp = (): void => {
       divider.classList.remove('dragging');
       document.body.classList.remove('pane-resizing-row', 'pane-resizing-col');
-      if (moveRafId !== null) {
-        cancelAnimationFrame(moveRafId);
-        moveRafId = null;
-      }
-      refitLeaves(splitNode);
       document.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('mouseup', onMouseUp);
     };
@@ -618,7 +603,7 @@ export function serializePaneTree(node: PaneNode, profileId?: string): SavedPane
   if (node.kind === 'leaf') {
     return {
       kind: 'leaf',
-      profileId,
+      profileId: node.profileId || profileId,
       cwd: node.cwd,
       title: node.title
     };
