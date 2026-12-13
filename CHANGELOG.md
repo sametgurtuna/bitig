@@ -29,6 +29,7 @@
 
 - Gok inspired interface refresh, complete Turkish and English localization, and live command status in the status bar.
 - GitHub Actions Windows release build for the NSIS installer and portable executable.
+- Track the NSIS installer script required by the Windows build and register Explorer entries per user.
 
 ### Performance
 

@@ -4,7 +4,8 @@ node_modules/
 # Build ciktilari
 out/
 dist/
-build/
+/build/*
+!/build/installer.nsh
 release/
 
 # Kod imzalama sertifikalari - ASLA depoya girmemeli
