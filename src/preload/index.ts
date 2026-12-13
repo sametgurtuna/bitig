@@ -63,14 +63,14 @@ const ptyApi = {
     const subscription = (_event: Electron.IpcRendererEvent, payload: PtyDataEvent): void =>
       listener(payload);
     ipcRenderer.on(PTY_CHANNELS.data, subscription);
-    return () => ipcRenderer.removeListener(PTY_CHANNELS.data, subscription);
+    return () => void ipcRenderer.removeListener(PTY_CHANNELS.data, subscription);
   },
 
   onExit: (listener: (event: PtyExitEvent) => void): (() => void) => {
     const subscription = (_event: Electron.IpcRendererEvent, payload: PtyExitEvent): void =>
       listener(payload);
     ipcRenderer.on(PTY_CHANNELS.exit, subscription);
-    return () => ipcRenderer.removeListener(PTY_CHANNELS.exit, subscription);
+    return () => void ipcRenderer.removeListener(PTY_CHANNELS.exit, subscription);
   }
 };
 
@@ -107,7 +107,7 @@ const windowApi = {
       payload: WindowMaximizeChangeEvent
     ): void => listener(payload);
     ipcRenderer.on(WINDOW_CHANNELS.maximizeChange, subscription);
-    return () => ipcRenderer.removeListener(WINDOW_CHANNELS.maximizeChange, subscription);
+    return () => void ipcRenderer.removeListener(WINDOW_CHANNELS.maximizeChange, subscription);
   }
 };
 
@@ -117,7 +117,7 @@ const themeApi = {
   onListChanged: (listener: () => void): (() => void) => {
     const subscription = (): void => listener();
     ipcRenderer.on(THEME_CHANNELS.listChanged, subscription);
-    return () => ipcRenderer.removeListener(THEME_CHANNELS.listChanged, subscription);
+    return () => void ipcRenderer.removeListener(THEME_CHANNELS.listChanged, subscription);
   }
 };
 
@@ -143,7 +143,7 @@ const settingsApi = {
     const subscription = (_event: Electron.IpcRendererEvent, settings: BitigSettings): void =>
       listener(settings);
     ipcRenderer.on(SETTINGS_CHANNELS.changed, subscription);
-    return () => ipcRenderer.removeListener(SETTINGS_CHANNELS.changed, subscription);
+    return () => void ipcRenderer.removeListener(SETTINGS_CHANNELS.changed, subscription);
   }
 };
 
@@ -168,7 +168,7 @@ const historyApi = {
   onChanged: (listener: (change: HistoryChange | null) => void): (() => void) => {
     const subscription = (_event: Electron.IpcRendererEvent, change: HistoryChange | null): void => listener(change);
     ipcRenderer.on(HISTORY_CHANNELS.changed, subscription);
-    return () => ipcRenderer.removeListener(HISTORY_CHANNELS.changed, subscription);
+    return () => void ipcRenderer.removeListener(HISTORY_CHANNELS.changed, subscription);
   }
 };
 
@@ -230,7 +230,7 @@ const pluginsApi = {
       contributions: PluginContributions
     ): void => listener(contributions);
     ipcRenderer.on(PLUGIN_CHANNELS.contributions, subscription);
-    return () => ipcRenderer.removeListener(PLUGIN_CHANNELS.contributions, subscription);
+    return () => void ipcRenderer.removeListener(PLUGIN_CHANNELS.contributions, subscription);
   }
 };
 
@@ -259,7 +259,7 @@ const updaterApi = {
     const subscription = (_event: Electron.IpcRendererEvent, status: UpdateStatus): void =>
       listener(status);
     ipcRenderer.on(UPDATER_CHANNELS.statusChanged, subscription);
-    return () => ipcRenderer.removeListener(UPDATER_CHANNELS.statusChanged, subscription);
+    return () => void ipcRenderer.removeListener(UPDATER_CHANNELS.statusChanged, subscription);
   }
 };
 

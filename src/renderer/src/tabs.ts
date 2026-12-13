@@ -231,6 +231,7 @@ export class TabStore {
 
   setSettings(settings: BitigSettings): void {
     this.settings = settings;
+    this.telemetry.setSettings(settings);
     for (const { leaf } of this.leavesByPtyId.values()) this.configureLeaf(leaf);
     if (settings.keybindings) {
       this.keybindings.setBindings(settings.keybindings);
@@ -462,6 +463,7 @@ export class TabStore {
     tab.tabEl.remove();
 
     if (this.tabs.length === 0) {
+      this.activeId = null;
       if (!skipQuitIfEmpty) {
         this.sessionManager?.clearSession();
         window.bitig.windowControls.close();
@@ -635,8 +637,8 @@ export class TabStore {
 
   getActiveShellContext(): { shellType: string; cwd?: string } {
     const tab = this.getActiveTab();
-    const profile = this.getProfileById(tab?.profileId);
     const leaf = tab ? findLeaf(tab.root, tab.activeLeafId) : undefined;
+    const profile = this.getProfileById(leaf?.profileId || tab?.profileId);
     return { shellType: profile?.name || 'PowerShell', cwd: leaf?.cwd };
   }
 

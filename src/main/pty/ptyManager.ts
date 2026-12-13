@@ -88,7 +88,7 @@ export class PtyManager {
     });
     shellProcess.onExit(({ exitCode }) => {
       if (!this.sessions.has(id)) return;
-      session.exitCode = exitCode;
+      session.exitCode = exitCode ?? 0;
       this.flush(session);
     });
     return id;
@@ -135,7 +135,13 @@ export class PtyManager {
   resize(id: string, cols: number, rows: number, ownerId: number): void {
     if (cols <= 0 || rows <= 0) return;
     const session = this.sessions.get(id);
-    if (session?.ownerId === ownerId && session.exitCode === undefined) session.process.resize(cols, rows);
+    if (session?.ownerId !== ownerId || session.exitCode !== undefined) return;
+    try {
+      session.process.resize(cols, rows);
+    } catch (error) {
+      // ConPTY may already have exited while node-pty drains the final output.
+      console.warn('[Bitig] Unable to resize terminal', error);
+    }
   }
 
   dispose(id: string, ownerId?: number): void {

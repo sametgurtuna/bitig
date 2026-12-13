@@ -39,14 +39,8 @@ export class ExecutionTelemetry {
   /** Komutun calistirildigi dizini cozer; gecmise cwd ile kaydedilir. */
   private cwdResolver: ((paneId: string) => string | undefined) | null = null;
 
-  constructor() {
-    void window.bitig.settings.get().then((s) => {
-      this.settings = s;
-    });
-
-    window.bitig.settings.onChanged((s) => {
-      this.settings = s;
-    });
+  setSettings(settings: BitigSettings): void {
+    this.settings = settings;
   }
 
   /** TabStore acilista pane -> cwd cozucusunu baglar. */

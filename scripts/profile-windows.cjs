@@ -20,7 +20,8 @@ let firstPty;
 let stage = 'startup';
 const results = [];
 function finish(error) {
-  const message = error ? stage + ' failed. ' + error.message : results.join(' | ');
+  if (error) results.push(stage + ' failed. ' + error.message);
+  const message = results.join(' | ');
   console.log((error ? '::error::' : '::notice::') + message.replace(/[\r\n]+/g, ' '));
   app.exit(error ? 1 : 0);
 }
@@ -52,7 +53,13 @@ async function profileWindow(win) {
   await until("document.querySelectorAll('.xterm').length === 1", 'first terminal');
   results.push((baseline ? 'Baseline' : 'Current') + ' first terminal DOM ' + (Date.now() - started) + ' ms');
   await memory(1);
+  for (let count = 2; count <= 3; count++) {
+    await run("document.querySelector('#new-tab-btn').click()");
+    await until("document.querySelectorAll('.xterm').length === " + count, 'add tab');
+  }
+  await memory(3);
   if (!baseline) {
+    await run("document.querySelector('.tab').click()");
     stage = 'PowerShell selection';
     if (!firstPty || await run("window.bitig.settings.get().then(s => s.defaultProfileId)") !== 'pwsh') {
       throw new Error('expected default PowerShell 7');
@@ -66,7 +73,8 @@ async function profileWindow(win) {
       "}); window.bitig.pty.write(id, command + '\\r');" +
       "})(" + JSON.stringify(firstPty) + "," + JSON.stringify(command) + ")");
     await until("window.output.includes('PSMAJOR-7') && window.output.includes('BITIG-CHAIN-OK')", 'PowerShell 7 &&');
-    await run('window.stopListening()');
+    stage = 'remove output listener';
+    await run('void window.stopListening()');
     results.push('PowerShell 7 && passed');
     await run("document.querySelector('#settings-btn').click()");
     await until("!!document.querySelector('#settings-panel:not(.hidden) .settings-search-input')", 'settings first click');
@@ -75,13 +83,13 @@ async function profileWindow(win) {
     await run("document.querySelector('.settings-close-btn').click()");
     await until("document.activeElement.classList.contains('xterm-helper-textarea')", 'terminal focus');
     results.push('settings first click, profiles and focus passed');
+    await run("document.querySelector('#settings-btn').click()");
+    await until("!!document.querySelector('.settings-search-input')", 'settings reopen');
+    await run("document.querySelector('.settings-nav-item:last-child').click()");
+    await run("document.querySelectorAll('.tab')[2].click()");
+    await until("document.querySelector('#settings-panel').classList.contains('hidden')", 'leave settings via tab');
   }
 
-  for (let count = 2; count <= 3; count++) {
-    await run("document.querySelector('#new-tab-btn').click()");
-    await until("document.querySelectorAll('.xterm').length === " + count, 'add tab');
-  }
-  await memory(3);
   if (!baseline) {
     const burst = "[Console]::WriteLine('x' * 524288) && Write-Output ('BITIG-' + 'DRAINED')";
     await run("(function(id, command) {" +
